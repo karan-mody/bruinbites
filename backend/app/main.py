@@ -39,7 +39,7 @@ from app.schemas import (
     TargetsOut,
     VerifyIn,
 )
-from app.schools import HALLS, SCHOOLS, SchoolConfig, get_school
+from app.schools import DEFAULT_SCHOOL, HALLS, SCHOOLS, SchoolConfig, get_school, hall_slugs_for
 
 
 @asynccontextmanager
@@ -117,6 +117,23 @@ def get_student(
 StudentDep = Annotated[Student | None, Depends(get_student)]
 
 
+def get_current_school(
+    student: StudentDep,
+    school: Annotated[
+        str | None, Query(description="School slug. Defaults to the signed-in student's school.")
+    ] = None,
+) -> SchoolConfig:
+    """The school a request is about: ?school=, else the student's school, else UCLA."""
+    slug = school or (student.school_slug if student else DEFAULT_SCHOOL)
+    try:
+        return get_school(slug)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+SchoolDep = Annotated[SchoolConfig, Depends(get_current_school)]
+
+
 def _school_out(school: SchoolConfig) -> SchoolOut:
     return SchoolOut(
         slug=school.slug,
@@ -139,17 +156,24 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/halls", response_model=list[HallSummaryOut])
-def list_halls(session: SessionDep):
-    """Every supported hall (residential first), with the date of its latest saved menu."""
-    order = {slug: i for i, slug in enumerate(HALLS)}
+def list_halls(session: SessionDep, school: SchoolDep):
+    """The school's halls (residential first, then takeout, then halls shared with other
+    schools), with the date of each hall's latest saved menu."""
+    order = {slug: i for i, slug in enumerate(hall_slugs_for(school.slug))}
+    rows = session.scalars(select(DiningHall).where(DiningHall.slug.in_(order)))
     halls = sorted(
-        session.scalars(select(DiningHall)),
-        key=lambda h: (h.kind != "residential", order.get(h.slug, len(order))),
+        rows,
+        key=lambda h: (h.school_slug != school.slug, h.kind != "residential", order[h.slug]),
     )
     latest = queries.latest_menu_dates(session)
     return [
         HallSummaryOut(
-            slug=h.slug, name=h.name, url=h.url, kind=h.kind, latest_menu_date=latest.get(h.id)
+            slug=h.slug,
+            name=h.name,
+            url=h.url,
+            kind=h.kind,
+            school=h.school_slug,
+            latest_menu_date=latest.get(h.id),
         )
         for h in halls
     ]
@@ -254,6 +278,7 @@ def get_combos(
 def get_plan(
     session: SessionDep,
     prefs: PreferencesDep,
+    school: SchoolDep,
     protein: Annotated[float, Query(gt=0, le=500, description="Daily protein target (g)")],
     calories: Annotated[float, Query(gt=0, le=10000, description="Daily calorie target")],
     carbs: Annotated[float | None, Query(gt=0, le=1000)] = None,
@@ -262,16 +287,20 @@ def get_plan(
     meals: Annotated[str, Query(description="Comma-separated meals")] = "breakfast,lunch,dinner",
     halls: Annotated[str | None, Query(description="Comma-separated hall slugs")] = None,
 ):
-    """Propose breakfast, lunch and dinner across halls that best hit the targets."""
+    """Propose breakfast, lunch and dinner across the school's halls that best hit the
+    targets."""
     meal_list = [m.strip() for m in meals.split(",") if m.strip()]
     unknown = [m for m in meal_list if m not in MEAL_SOURCES]
     if not meal_list or unknown:
         raise HTTPException(422, f"meals must be from: {', '.join(MEAL_SOURCES)}")
-    hall_list = [h.strip() for h in halls.split(",") if h.strip()] if halls else None
-    if hall_list and (bad := [h for h in hall_list if h not in HALLS]):
+    allowed = hall_slugs_for(school.slug)
+    hall_list = [h.strip() for h in halls.split(",") if h.strip()] if halls else allowed
+    if bad := [h for h in hall_list if h not in HALLS]:
         raise HTTPException(422, f"Unknown dining hall(s): {', '.join(bad)}")
+    if other := [h for h in hall_list if h not in allowed]:
+        raise HTTPException(422, f"Not a {school.short_name} dining hall: {', '.join(other)}")
 
-    served_on = on or queries.latest_campus_date(session)
+    served_on = on or queries.latest_campus_date(session, hall_list)
     if served_on is None:
         raise HTTPException(404, "No menus saved yet")
 

@@ -94,15 +94,21 @@ def to_dish(offering: MenuOffering) -> Dish:
     )
 
 
-def latest_campus_date(session: Session) -> date | None:
-    """Today if any hall has a menu for today, else the most recent day with any menu."""
+def latest_campus_date(session: Session, hall_slugs: list[str] | None = None) -> date | None:
+    """Today if any of the halls has a menu for today, else their most recent menu day."""
     today = campus_today()
+    scope = select(MenuOffering.id).join(MenuOffering.hall)
+    if hall_slugs:
+        scope = scope.where(DiningHall.slug.in_(hall_slugs))
     has_today = session.scalar(
-        select(func.count(MenuOffering.id)).where(MenuOffering.served_on == today)
+        select(func.count()).select_from(scope.where(MenuOffering.served_on == today).subquery())
     )
     if has_today:
         return today
-    return session.scalar(select(func.max(MenuOffering.served_on)))
+    latest = select(func.max(MenuOffering.served_on)).join(MenuOffering.hall)
+    if hall_slugs:
+        latest = latest.where(DiningHall.slug.in_(hall_slugs))
+    return session.scalar(latest)
 
 
 def planner_menus(

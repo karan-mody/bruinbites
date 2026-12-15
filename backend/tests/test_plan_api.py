@@ -11,11 +11,14 @@ from app.ingest import save_menu, save_nutrition, sync_estimates, sync_halls
 from app.main import app
 from app.models import MenuItem
 from app.schools import get_hall
+from app.sources import bonappetit
 from app.sources.base import NutritionFacts
 from app.sources.ucla import parse_menu
 
 DAY = date(2027, 1, 6)
-SAMPLE_NUTRITION = Path(__file__).parent / "fixtures" / "sample_nutrition.json"
+FIXTURES = Path(__file__).parent / "fixtures"
+SAMPLE_NUTRITION = FIXTURES / "sample_nutrition.json"
+BON_APPETIT_HTML = (FIXTURES / "sources" / "bonappetit_day.html").read_text()
 
 DE_NEVE_HTML = """
 <main>
@@ -36,6 +39,8 @@ def client(session, sample_html):
     sync_halls(session)
     save_menu(session, get_hall("bruin-plate"), DAY, parse_menu(sample_html))
     save_menu(session, get_hall("de-neve"), DAY, parse_menu(DE_NEVE_HTML))
+    # A Claremont hall with inline nutrition, to check plans stay within a student's school.
+    save_menu(session, get_hall("cmc-collins"), DAY, bonappetit.parse_day(BON_APPETIT_HTML))
     demo = json.loads(SAMPLE_NUTRITION.read_text())["items"]
     demo["Seitan Power Bowl"] = dict(
         serving_size="1 bowl", calories=420, protein_g=38, carbs_g=40, fat_g=10
@@ -74,17 +79,26 @@ def test_totals_match_the_meals(client):
 def test_mixes_halls_to_reach_a_high_protein_target(client):
     # De Neve's seitan bowl is the leanest protein source, so a demanding target uses it.
     body = plan(client, protein=170, calories=2000).json()
-    print(
-        [
-            (m["meal"], m["hall"]["slug"], [(d["name"], d["servings"]) for d in m["dishes"]])
-            for m in body["meals"]
-        ],
-        body["totals"],
-    )
     lunch = next(m for m in body["meals"] if m["meal"] == "lunch")
     assert lunch["hall"]["slug"] == "de-neve"
     assert "Seitan Power Bowl" in {d["name"] for d in lunch["dishes"]}
     assert {m["hall"]["slug"] for m in body["meals"]} == {"bruin-plate", "de-neve"}
+
+
+def test_plans_stay_within_the_school(client):
+    ucla = plan(client).json()
+    assert all(m["hall"]["school"] == "ucla" for m in ucla["meals"])
+
+    pitzer = plan(client, school="pitzer", meals="dinner", protein=30, calories=600).json()
+    # Pitzer students can eat at Collins (CMC), the only Claremont hall with a menu here.
+    assert [m["hall"]["slug"] for m in pitzer["meals"]] == ["cmc-collins"]
+    assert pitzer["meals"][0]["dishes"][0]["name"] == "Tofu Banh Mi Bowl"
+
+
+def test_cannot_plan_with_another_schools_hall(client):
+    response = plan(client, halls="cmc-collins")
+    assert response.status_code == 422
+    assert "Not a UCLA dining hall" in response.json()["detail"]
 
 
 def test_halls_filter(client):

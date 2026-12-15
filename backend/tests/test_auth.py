@@ -157,3 +157,20 @@ def test_sign_in_rejects_other_domains(client, mailbox):
     assert response.status_code == 400
     assert "@ucla.edu" in response.json()["detail"]
     assert mailbox.sent == []
+
+
+def test_signed_in_students_see_their_own_school(client, mailbox, session):
+    from app.ingest import sync_halls
+
+    sync_halls(session)
+    client.post("/api/auth/start", json={"email": "sage@pitzer.edu", "school": "pitzer"})
+    code = mailbox.sent[-1][1]
+    token = client.post("/api/auth/verify", json={"email": "sage@pitzer.edu", "code": code})
+    headers = {"Authorization": f"Bearer {token.json()['token']}"}
+    halls = client.get("/api/halls", headers=headers).json()
+    assert halls[0]["slug"] == "pitzer-mcconnell" and len(halls) == 3
+    # An explicit ?school= still wins.
+    assert (
+        client.get("/api/halls", params={"school": "ucla"}, headers=headers).json()[0]["school"]
+        == "ucla"
+    )

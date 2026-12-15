@@ -27,9 +27,10 @@ def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
-def test_lists_all_halls_residential_first(client):
+def test_lists_ucla_halls_residential_first_by_default(client):
     halls = client.get("/api/halls").json()
-    assert len(halls) == len(HALLS)
+    assert len(halls) == len([h for h in HALLS.values() if h.school == "ucla"])
+    assert {h["school"] for h in halls} == {"ucla"}
     assert halls[0]["slug"] == "bruin-plate"
     kinds = [h["kind"] for h in halls]
     assert kinds == sorted(kinds, key=lambda k: k != "residential")
@@ -166,3 +167,11 @@ def test_combos_rank_by_and_max_calories_params(client):
         client.get("/api/halls/bruin-plate/combos", params={"rank_by": "tastiest"}).status_code
         == 422
     )
+
+
+def test_lists_another_schools_halls(client):
+    halls = client.get("/api/halls", params={"school": "scripps"}).json()
+    # Scripps' own hall first, then the other Claremont halls students can use.
+    assert [h["slug"] for h in halls] == ["scripps-malott", "cmc-collins", "pitzer-mcconnell"]
+    assert halls[1]["school"] == "cmc"
+    assert client.get("/api/halls", params={"school": "hogwarts"}).status_code == 422

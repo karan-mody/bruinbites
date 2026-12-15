@@ -10,6 +10,7 @@ class HallOut(BaseModel):
     name: str
     url: str
     kind: str
+    school: str  # the school that runs the hall
 
 
 class HallSummaryOut(HallOut):

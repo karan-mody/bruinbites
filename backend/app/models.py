@@ -25,6 +25,10 @@ class DiningHall(Base):
 
     offerings: Mapped[list["MenuOffering"]] = relationship(back_populates="hall")
 
+    @property
+    def school(self) -> str:
+        return self.school_slug
+
 
 class MenuItem(Base):
     """A dish at one school. Identified by the menu system's dish id when it has one,
