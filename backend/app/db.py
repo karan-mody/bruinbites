@@ -13,9 +13,9 @@ class Base(DeclarativeBase):
     pass
 
 
-def make_engine(url: str = DATABASE_URL) -> Engine:
+def make_engine(url: str = DATABASE_URL, **kwargs) -> Engine:
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    return create_engine(url, connect_args=connect_args)
+    return create_engine(url, connect_args=connect_args, **kwargs)
 
 
 engine = make_engine()

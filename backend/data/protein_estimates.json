@@ -42,6 +42,8 @@
     {"keyword": "peanut butter", "protein_g": 7, "serving": "2 tbsp"},
     {"keyword": "brown rice", "protein_g": 4, "serving": "3/4 cup"},
     {"keyword": "rice", "protein_g": 3, "serving": "3/4 cup"},
+    {"keyword": "flatbread", "protein_g": 9, "serving": "1/2 flatbread"},
+    {"keyword": "brussels sprouts", "protein_g": 4, "serving": "1 cup"},
     {"keyword": "broccoli", "protein_g": 3, "serving": "1 cup"},
     {"keyword": "green beans", "protein_g": 2, "serving": "1 cup"},
     {"keyword": "salad", "protein_g": 2, "serving": "1 cup"},
