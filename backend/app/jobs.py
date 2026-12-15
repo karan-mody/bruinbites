@@ -30,6 +30,7 @@ log = logging.getLogger(__name__)
 
 # Pause between requests, to be polite to UCLA's server.
 REQUEST_DELAY_SECONDS = 0.5
+NUTRITION_BATCH_SIZE = 25
 
 Scraper = Callable[[HallConfig, date], list[ParsedItem]]
 NutritionFetcher = Callable[[str, str], NutritionFacts | None]  # (school slug, dish id)
@@ -112,10 +113,15 @@ def fetch_missing_nutrition(
 ) -> tuple[int, int]:
     """Fetch nutrition pages for dishes that don't have them yet. Returns (fetched, failed)."""
     fetched = failed = 0
-    with session_factory.begin() as session:
+    # Commit in small batches so progress is saved even if the job is stopped partway
+    # (the first run can have 1,000+ dishes to fetch).
+    with session_factory() as session:
         pending = items_missing_nutrition(session)
         log.info("Fetching nutrition for %d dishes", len(pending))
         for i, item in enumerate(pending):
+            if i and i % NUTRITION_BATCH_SIZE == 0:
+                session.commit()
+                log.info("Saved nutrition for %d of %d dishes", i, len(pending))
             try:
                 facts = fetcher(item.school_slug, item.recipe_id)
                 if facts is None:
@@ -128,6 +134,7 @@ def fetch_missing_nutrition(
                 log.warning("Nutrition for %s failed: %s", item.name, exc)
             if delay and i < len(pending) - 1:
                 time.sleep(delay)
+        session.commit()
     return fetched, failed
 
 
