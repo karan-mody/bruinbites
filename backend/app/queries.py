@@ -1,0 +1,63 @@
+"""Read-side database queries used by the API."""
+
+from datetime import date
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+
+from app.combos import Dish
+from app.models import DiningHall, MenuOffering
+
+MEAL_ORDER = ["breakfast", "brunch", "lunch", "dinner", "late_night", "all_day"]
+
+
+def _meal_sort_key(meal: str) -> int:
+    return MEAL_ORDER.index(meal) if meal in MEAL_ORDER else len(MEAL_ORDER)
+
+
+def get_hall(session: Session, slug: str) -> DiningHall | None:
+    return session.scalar(select(DiningHall).where(DiningHall.slug == slug))
+
+
+def menu_dates(session: Session, hall: DiningHall) -> list[date]:
+    rows = session.scalars(
+        select(MenuOffering.served_on)
+        .where(MenuOffering.hall_id == hall.id)
+        .distinct()
+        .order_by(MenuOffering.served_on.desc())
+    )
+    return list(rows)
+
+
+def resolve_date(session: Session, hall: DiningHall, requested: date | None) -> date | None:
+    """Use the requested date, else today if it has a menu, else the most recent menu."""
+    if requested is not None:
+        return requested
+    dates = menu_dates(session, hall)
+    if not dates:
+        return None
+    today = date.today()
+    return today if today in dates else dates[0]
+
+
+def offerings_for(session: Session, hall: DiningHall, served_on: date) -> list[MenuOffering]:
+    return list(
+        session.scalars(
+            select(MenuOffering)
+            .options(joinedload(MenuOffering.item))
+            .where(MenuOffering.hall_id == hall.id, MenuOffering.served_on == served_on)
+            .order_by(MenuOffering.station, MenuOffering.id)
+        )
+    )
+
+
+def meals_in(offerings: list[MenuOffering]) -> list[str]:
+    return sorted({o.meal_period for o in offerings}, key=_meal_sort_key)
+
+
+def vegetarian_dishes(offerings: list[MenuOffering], meal: str) -> list[Dish]:
+    return [
+        Dish(o.item.name, o.station, o.item.protein_g, o.item.is_vegan)
+        for o in offerings
+        if o.meal_period == meal and o.item.is_vegetarian and o.item.protein_g is not None
+    ]

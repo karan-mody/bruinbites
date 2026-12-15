@@ -1,0 +1,130 @@
+"""FastAPI application: the HTTP API behind the BruinBites frontend."""
+
+from contextlib import asynccontextmanager
+from datetime import date
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import queries
+from app.combos import top_combos
+from app.config import CORS_ORIGINS
+from app.db import get_session, init_db
+from app.models import DiningHall
+from app.schemas import ComboOut, CombosOut, DishOut, HallOut, MenuItemOut, MenuOut
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="BruinBites API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET"], allow_headers=["*"]
+)
+
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def _hall_or_404(session: Session, slug: str) -> DiningHall:
+    hall = queries.get_hall(session, slug)
+    if hall is None:
+        raise HTTPException(status_code=404, detail=f"Unknown dining hall {slug!r}")
+    return hall
+
+
+def _date_or_404(session: Session, hall: DiningHall, requested: date | None) -> date:
+    served_on = queries.resolve_date(session, hall, requested)
+    if served_on is None:
+        raise HTTPException(status_code=404, detail=f"No menus saved for {hall.name} yet")
+    return served_on
+
+
+@app.get("/api/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/api/halls", response_model=list[HallOut])
+def list_halls(session: SessionDep):
+    return session.scalars(select(DiningHall).order_by(DiningHall.name)).all()
+
+
+@app.get("/api/halls/{slug}/dates", response_model=list[date])
+def list_menu_dates(slug: str, session: SessionDep):
+    return queries.menu_dates(session, _hall_or_404(session, slug))
+
+
+@app.get("/api/halls/{slug}/menu", response_model=MenuOut)
+def get_menu(
+    slug: str,
+    session: SessionDep,
+    on: Annotated[date | None, Query(alias="date")] = None,
+    vegetarian: bool = False,
+):
+    hall = _hall_or_404(session, slug)
+    served_on = _date_or_404(session, hall, on)
+    offerings = queries.offerings_for(session, hall, served_on)
+
+    meals: dict[str, list[MenuItemOut]] = {meal: [] for meal in queries.meals_in(offerings)}
+    for o in offerings:
+        if vegetarian and not o.item.is_vegetarian:
+            continue
+        meals[o.meal_period].append(
+            MenuItemOut(
+                name=o.item.name,
+                station=o.station,
+                is_vegetarian=o.item.is_vegetarian,
+                is_vegan=o.item.is_vegan,
+                protein_g=o.item.protein_g,
+                protein_source=o.item.protein_source,
+                tags=[t for t in o.item.tags.split(",") if t],
+            )
+        )
+    return MenuOut(
+        hall=HallOut.model_validate(hall, from_attributes=True), date=served_on, meals=meals
+    )
+
+
+@app.get("/api/halls/{slug}/combos", response_model=CombosOut)
+def get_combos(
+    slug: str,
+    session: SessionDep,
+    on: Annotated[date | None, Query(alias="date")] = None,
+    meal: str | None = None,
+    size: Annotated[int, Query(ge=1, le=4)] = 3,
+    limit: Annotated[int, Query(ge=1, le=10)] = 3,
+):
+    hall = _hall_or_404(session, slug)
+    served_on = _date_or_404(session, hall, on)
+    offerings = queries.offerings_for(session, hall, served_on)
+    available = queries.meals_in(offerings)
+    if not available:
+        raise HTTPException(status_code=404, detail=f"No menu for {hall.name} on {served_on}")
+
+    chosen_meal = meal or available[0]
+    if chosen_meal not in available:
+        raise HTTPException(
+            status_code=404, detail=f"{hall.name} has no {chosen_meal} menu on {served_on}"
+        )
+
+    combos = top_combos(queries.vegetarian_dishes(offerings, chosen_meal), size=size, limit=limit)
+    return CombosOut(
+        hall=HallOut.model_validate(hall, from_attributes=True),
+        date=served_on,
+        meal=chosen_meal,
+        available_meals=available,
+        combos=[
+            ComboOut(
+                total_protein_g=c.total_protein_g,
+                is_vegan=c.is_vegan,
+                dishes=[DishOut(**vars(d)) for d in c.dishes],
+            )
+            for c in combos
+        ],
+    )
