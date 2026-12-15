@@ -57,10 +57,43 @@ def test_menu_defaults_to_latest_date_and_groups_by_meal(client):
     assert list(body["meals"]) == ["breakfast", "lunch", "dinner"]
 
 
-def test_vegetarian_filter(client):
-    body = client.get("/api/halls/bruin-plate/menu", params={"vegetarian": True}).json()
-    items = [i for meal in body["meals"].values() for i in meal]
+def _menu_items(client, **params):
+    body = client.get("/api/halls/bruin-plate/menu", params=params).json()
+    return [i for meal in body["meals"].values() for i in meal]
+
+
+def test_menu_is_vegetarian_by_default(client):
+    items = _menu_items(client)
     assert items and all(i["is_vegetarian"] for i in items)
+    assert len(_menu_items(client, diet="any")) == 27
+
+
+def test_vegan_preference(client):
+    items = _menu_items(client, diet="vegan")
+    assert items and all(i["is_vegan"] for i in items)
+
+
+def test_avoid_allergens_and_exclude_words(client):
+    names = {i["name"] for i in _menu_items(client, avoid=["milk", "soy"], exclude="pizza")}
+    assert "Cheese Pizza" not in names  # milk, and excluded word
+    assert "Lemongrass Tofu Bowl" not in names  # soy
+    assert "Chana Masala" in names
+
+
+def test_combos_respect_preferences(client):
+    body = client.get(
+        "/api/halls/bruin-plate/combos", params={"meal": "dinner", "avoid": "milk,soy"}
+    ).json()
+    names = {d["name"] for c in body["combos"] for d in c["dishes"]}
+    assert names and not names & {
+        "Paneer Tikka Salad",
+        "Grilled Tempeh Skewers",
+        "Margherita Pizza",
+    }
+
+
+def test_invalid_preference_is_422(client):
+    assert client.get("/api/halls/bruin-plate/combos", params={"diet": "keto"}).status_code == 422
 
 
 def test_top_combos_for_dinner(client):

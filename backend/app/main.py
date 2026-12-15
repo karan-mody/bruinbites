@@ -15,6 +15,7 @@ from app.config import CORS_ORIGINS
 from app.db import SessionLocal, get_session, init_db
 from app.ingest import sync_halls
 from app.models import DiningHall
+from app.preferences import Preferences, parse_preferences
 from app.schemas import (
     ComboOut,
     CombosOut,
@@ -41,6 +42,24 @@ app.add_middleware(
 )
 
 SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def get_preferences(
+    diet: Annotated[str, Query(description="vegetarian, vegan or any")] = "vegetarian",
+    avoid: Annotated[
+        list[str] | None, Query(description="Allergens to avoid, e.g. milk,soy")
+    ] = None,
+    exclude: Annotated[
+        list[str] | None, Query(description="Words to exclude, e.g. mushroom")
+    ] = None,
+) -> Preferences:
+    try:
+        return parse_preferences(diet, avoid or [], exclude or [])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+PreferencesDep = Annotated[Preferences, Depends(get_preferences)]
 
 
 def _hall_or_404(session: Session, slug: str) -> DiningHall:
@@ -85,8 +104,8 @@ def list_menu_dates(slug: str, session: SessionDep):
 def get_menu(
     slug: str,
     session: SessionDep,
+    prefs: PreferencesDep,
     on: Annotated[date | None, Query(alias="date")] = None,
-    vegetarian: bool = False,
 ):
     hall = _hall_or_404(session, slug)
     served_on = _date_or_404(session, hall, on)
@@ -94,7 +113,7 @@ def get_menu(
 
     meals: dict[str, list[MenuItemOut]] = {meal: [] for meal in queries.meals_in(offerings)}
     for o in offerings:
-        if vegetarian and not o.item.is_vegetarian:
+        if not prefs.allows(o.item):
             continue
         meals[o.meal_period].append(
             MenuItemOut(
@@ -116,6 +135,7 @@ def get_menu(
 def get_combos(
     slug: str,
     session: SessionDep,
+    prefs: PreferencesDep,
     on: Annotated[date | None, Query(alias="date")] = None,
     meal: str | None = None,
     size: Annotated[int, Query(ge=1, le=4)] = 3,
@@ -134,7 +154,9 @@ def get_combos(
             status_code=404, detail=f"{hall.name} has no {chosen_meal} menu on {served_on}"
         )
 
-    combos = top_combos(queries.vegetarian_dishes(offerings, chosen_meal), size=size, limit=limit)
+    combos = top_combos(
+        queries.eligible_dishes(offerings, chosen_meal, prefs), size=size, limit=limit
+    )
     return CombosOut(
         hall=HallOut.model_validate(hall, from_attributes=True),
         date=served_on,

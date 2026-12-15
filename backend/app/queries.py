@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.combos import Dish
 from app.models import DiningHall, MenuOffering
+from app.preferences import Preferences
 
 MEAL_ORDER = ["breakfast", "brunch", "lunch", "lunch_dinner", "dinner", "late_night", "all_day"]
 
@@ -64,9 +65,10 @@ def meals_in(offerings: list[MenuOffering]) -> list[str]:
     return sorted({o.meal_period for o in offerings}, key=_meal_sort_key)
 
 
-def vegetarian_dishes(offerings: list[MenuOffering], meal: str) -> list[Dish]:
+def eligible_dishes(offerings: list[MenuOffering], meal: str, prefs: Preferences) -> list[Dish]:
+    """Dishes for one meal that match the user's preferences and have protein data."""
     return [
         Dish(o.item.name, o.station, o.item.protein_g, o.item.is_vegan)
         for o in offerings
-        if o.meal_period == meal and o.item.is_vegetarian and o.item.protein_g is not None
+        if o.meal_period == meal and o.item.protein_g is not None and prefs.allows(o.item)
     ]
