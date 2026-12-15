@@ -1,4 +1,5 @@
 import { mealLabel } from "../format";
+import { useIndicator } from "../motion";
 
 interface Props {
   meals: string[];
@@ -7,8 +8,9 @@ interface Props {
 }
 
 export function MealTabs({ meals, selected, onSelect }: Props) {
+  const ref = useIndicator<HTMLDivElement>(".meal-tab--active", [selected, meals.join()]);
   return (
-    <div className="meal-tabs" role="tablist" aria-label="Meal">
+    <div className="meal-tabs" role="tablist" aria-label="Meal" ref={ref}>
       {meals.map((meal) => (
         <button
           key={meal}

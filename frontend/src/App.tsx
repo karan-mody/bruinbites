@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import { loadSchool, loadToken, saveSchool, saveToken } from "./account";
 import { api } from "./api";
+import { useIndicator } from "./motion";
 import { AccountBar } from "./components/AccountBar";
 import { PreferencesPanel } from "./components/PreferencesPanel";
 import { loadPreferences, type Preferences, savePreferences } from "./preferences";
@@ -87,6 +88,8 @@ export default function App() {
     setStudent(null);
   };
 
+  const tabsRef = useIndicator<HTMLElement>(".view-tab.is-active", [view]);
+
   const selectView = (next: View) => {
     window.location.hash = next === "combos" ? "" : next;
     setView(next);
@@ -98,24 +101,16 @@ export default function App() {
   };
 
   return (
-    <div className="page" style={{ "--blue": school?.color } as CSSProperties}>
+    <div className="page" style={{ "--accent": school?.color } as CSSProperties}>
       <header className="site-header">
-        <h1>
-          Bruin<span>Bites</span>
-        </h1>
-        <p>
-          The highest-protein plates at {school?.short_name ?? "your"} dining halls, with full
-          macros.
-        </p>
-        <AccountBar
-          schools={schools}
-          school={school}
-          student={student}
-          onSchoolChange={changeSchool}
-          onSignedIn={signedIn}
-          onSignOut={signOut}
-        />
-        <nav className="view-tabs" aria-label="Views">
+        <div className="topbar">
+          <h1 className="brand">
+            <span className="brand__mark" aria-hidden="true" />
+            <span className="brand__name">
+              Bruin<span>Bites</span>
+            </span>
+          </h1>
+          <nav className="view-tabs" aria-label="Views" ref={tabsRef}>
           {VIEWS.map(({ id, label }) => (
             <button
               key={id}
@@ -127,10 +122,26 @@ export default function App() {
               {label}
             </button>
           ))}
-        </nav>
+          </nav>
+        </div>
+        <div className="hero">
+          <p className="hero__title">
+            The highest-protein plates at{" "}
+            <span className="hero__school">{school?.short_name ?? "your"}</span> dining halls,
+            with full macros.
+          </p>
+          <AccountBar
+            schools={schools}
+            school={school}
+            student={student}
+            onSchoolChange={changeSchool}
+            onSignedIn={signedIn}
+            onSignOut={signOut}
+          />
+        </div>
       </header>
 
-      <main>
+      <main className="view" key={view}>
         {view !== "tracker" && <PreferencesPanel prefs={prefs} onChange={updatePrefs} />}
         {view === "combos" && <CombosView halls={halls} prefs={prefs} canLog={!!student} />}
         {view === "plan" && (

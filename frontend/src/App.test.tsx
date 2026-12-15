@@ -32,6 +32,8 @@ const lastUrl = (path: string) =>
     .filter((url) => url.startsWith(path))
     .at(-1) ?? "";
 
+const tagline = () => document.querySelector(".hero__title")?.textContent ?? "";
+
 beforeEach(() => {
   localStorage.clear();
   window.location.hash = "";
@@ -131,7 +133,7 @@ test("switching school loads that school's halls", async () => {
   mockApi();
   render(<App />);
   await screen.findByRole("article", { name: "Combo 1" });
-  expect(screen.getByText(/at UCLA dining halls/)).toBeInTheDocument();
+  expect(tagline()).toMatch(/at UCLA dining halls/);
 
   mockApi({ "/api/halls": [scrippsHall], "/api/halls/scripps-malott/combos": combos });
   fireEvent.change(screen.getByRole("combobox", { name: "School" }), {
@@ -139,7 +141,7 @@ test("switching school loads that school's halls", async () => {
   });
   await waitFor(() => expect(lastUrl("/api/halls/scripps-malott/combos")).not.toBe(""));
   expect(lastUrl("/api/halls?")).toContain("school=scripps");
-  expect(screen.getByText(/at Scripps dining halls/)).toBeInTheDocument();
+  expect(tagline()).toMatch(/at Scripps dining halls/);
   expect(localStorage.getItem("bruinbites.school")).toBe("scripps");
 });
 

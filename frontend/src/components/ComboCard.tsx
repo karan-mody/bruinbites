@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { grams, servingsLabel } from "../format";
 import { MAX_SERVINGS, MIN_SERVINGS, plateTotals, stepServings } from "../macros";
 import type { Combo, Dish } from "../types";
 import { LogButton } from "./LogButton";
+import { AnimatedNumber } from "./AnimatedNumber";
 import { MacroBar } from "./MacroBar";
 
 interface Props {
@@ -21,11 +22,17 @@ export function ComboCard({ combo, rank, onLog }: Props) {
     );
 
   return (
-    <article className="combo-card" aria-label={`Combo ${rank}`}>
+    <article
+      className="combo-card"
+      aria-label={`Combo ${rank}`}
+      style={{ "--i": rank - 1 } as CSSProperties}
+    >
       <header className="combo-card__header">
         <span className="combo-card__rank">#{rank}</span>
         <div className="combo-card__total">
-          <strong data-testid="total-protein">{grams(totals.protein_g)}</strong>
+          <strong data-testid="total-protein">
+            <AnimatedNumber value={totals.protein_g} format={grams} />
+          </strong>
           <span>protein</span>
         </div>
       </header>
@@ -68,19 +75,27 @@ export function ComboCard({ combo, rank, onLog }: Props) {
       <dl className="macro-grid">
         <div>
           <dt>Calories</dt>
-          <dd>{Math.round(totals.calories)}</dd>
+          <dd>
+            <AnimatedNumber value={totals.calories} />
+          </dd>
         </div>
         <div>
           <dt>Carbs</dt>
-          <dd>{grams(totals.carbs_g)}</dd>
+          <dd>
+            <AnimatedNumber value={totals.carbs_g} format={grams} />
+          </dd>
         </div>
         <div>
           <dt>Fat</dt>
-          <dd>{grams(totals.fat_g)}</dd>
+          <dd>
+            <AnimatedNumber value={totals.fat_g} format={grams} />
+          </dd>
         </div>
         <div>
           <dt>Fiber</dt>
-          <dd>{grams(totals.fiber_g)}</dd>
+          <dd>
+            <AnimatedNumber value={totals.fiber_g} format={grams} />
+          </dd>
         </div>
       </dl>
 

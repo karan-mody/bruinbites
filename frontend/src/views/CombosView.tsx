@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { api } from "../api";
 import { ComboCard } from "../components/ComboCard";
 import { DemoBanner } from "../components/DemoBanner";
@@ -101,6 +101,19 @@ export function CombosView({ halls, prefs, canLog = false }: Props) {
         <p className="notice" role="alert">
           {error}
         </p>
+      )}
+
+      {!combos && status === "loading" && hall && (
+        <div className="combo-grid" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="skeleton-card" style={{ "--i": i } as CSSProperties}>
+              <span className="skeleton skeleton--title" />
+              <span className="skeleton" />
+              <span className="skeleton" />
+              <span className="skeleton skeleton--short" />
+            </div>
+          ))}
+        </div>
       )}
 
       {combos && status !== "error" && (

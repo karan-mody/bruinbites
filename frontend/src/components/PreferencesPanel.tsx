@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useIndicator } from "../motion";
 import { ALLERGENS, type Diet, type Preferences, type RankBy } from "../preferences";
 
 interface Props {
@@ -18,6 +19,7 @@ const RANKINGS: { value: RankBy; label: string }[] = [
 ];
 
 export function PreferencesPanel({ prefs, onChange }: Props) {
+  const dietRef = useIndicator<HTMLDivElement>(".segmented__option.is-active", [prefs.diet]);
   // Keep the raw text while typing; commit the parsed list on blur or Enter.
   const [excludeText, setExcludeText] = useState(prefs.exclude.join(", "));
   const update = (patch: Partial<Preferences>) => onChange({ ...prefs, ...patch });
@@ -41,7 +43,7 @@ export function PreferencesPanel({ prefs, onChange }: Props) {
     <section className="prefs" aria-label="Food preferences">
       <fieldset className="prefs__group">
         <legend>Diet</legend>
-        <div className="segmented">
+        <div className="segmented" ref={dietRef}>
           {DIETS.map(({ value, label }) => (
             <button
               key={value}

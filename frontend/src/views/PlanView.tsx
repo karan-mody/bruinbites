@@ -194,10 +194,11 @@ export function PlanView({ halls, prefs, school, signedIn = false }: Props) {
           )}
 
           <div className="plan-grid">
-            {plan.meals.map((meal) => (
+            {plan.meals.map((meal, i) => (
               <PlanMealCard
                 key={meal.meal}
                 meal={meal}
+                index={i}
                 onLog={
                   signedIn
                     ? (m: PlannedMeal) =>

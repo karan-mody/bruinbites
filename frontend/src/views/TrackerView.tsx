@@ -1,4 +1,5 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type CSSProperties, type FormEvent, useCallback, useEffect, useState } from "react";
+import { AnimatedNumber } from "../components/AnimatedNumber";
 import { api } from "../api";
 import { TargetProgress } from "../components/TargetProgress";
 import { formatDate, grams, mealLabel, servingsLabel } from "../format";
@@ -100,14 +101,16 @@ export function TrackerView({ signedIn, today = isoDate(new Date()) }: Props) {
 
       {calendar && (
         <section className="tracker-stats" aria-label="Tracker summary">
-          <Stat label="Current streak" value={`${calendar.streaks.current} days`} />
-          <Stat label="Longest streak" value={`${calendar.streaks.longest} days`} />
+          <Stat i={0} label="Current streak" value={calendar.streaks.current} format={days} />
+          <Stat i={1} label="Longest streak" value={calendar.streaks.longest} format={days} />
           <Stat
+            i={2}
             label="Days on target"
-            value={`${calendar.summary.days_on_target} / ${calendar.summary.days_logged}`}
+            value={calendar.summary.days_on_target}
+            format={(v) => `${Math.round(v)} / ${calendar.summary.days_logged}`}
           />
-          <Stat label="Avg protein" value={grams(calendar.summary.average.protein_g)} />
-          <Stat label="Avg calories" value={String(Math.round(calendar.summary.average.calories))} />
+          <Stat i={3} label="Avg protein" value={calendar.summary.average.protein_g} format={grams} />
+          <Stat i={4} label="Avg calories" value={calendar.summary.average.calories} />
         </section>
       )}
       {goals && goals.protein_g === null && (
@@ -132,7 +135,7 @@ export function TrackerView({ signedIn, today = isoDate(new Date()) }: Props) {
           ))}
           {weeks.map((week, i) => (
             <div key={week[0]} className="calendar-grid__row" role="row">
-              {week.map((iso) => {
+              {week.map((iso, d) => {
                 const stats = byDate.get(iso);
                 const future = iso > today;
                 const tone = !stats?.entries ? "empty" : stats.on_target ? "on" : "logged";
@@ -151,6 +154,7 @@ export function TrackerView({ signedIn, today = isoDate(new Date()) }: Props) {
                       iso === selected ? "is-selected" : "",
                       iso === today ? "is-today" : "",
                     ].join(" ")}
+                    style={{ "--i": i * 7 + d } as CSSProperties}
                     onClick={() => setSelected(iso)}
                   >
                     <span className="calendar-day__number">{parseIsoDate(iso).getDate()}</span>
@@ -198,8 +202,8 @@ export function TrackerView({ signedIn, today = isoDate(new Date()) }: Props) {
             </p>
           ) : (
             <ul className="log-list">
-              {day.entries.map((entry) => (
-                <li key={entry.id}>
+              {day.entries.map((entry, i) => (
+                <li key={entry.id} style={{ "--i": i } as CSSProperties}>
                   <span className="log-list__meal">{mealLabel(entry.meal)}</span>
                   <div className="dish-info">
                     <span className="dish-name">{entry.name}</span>
@@ -294,11 +298,25 @@ export function TrackerView({ signedIn, today = isoDate(new Date()) }: Props) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+const days = (v: number) => `${Math.round(v)} ${Math.round(v) === 1 ? "day" : "days"}`;
+
+function Stat({
+  i,
+  label,
+  value,
+  format,
+}: {
+  i: number;
+  label: string;
+  value: number;
+  format?: (v: number) => string;
+}) {
   return (
-    <div className="tracker-stat">
+    <div className="tracker-stat" style={{ "--i": i } as CSSProperties}>
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong>
+        <AnimatedNumber value={value} format={format} />
+      </strong>
     </div>
   );
 }
