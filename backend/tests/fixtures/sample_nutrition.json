@@ -1,0 +1,507 @@
+{
+ "_note": "Demo nutrition data for the sample menu, used by `python -m app.cli load-sample`. Values are illustrative.",
+ "items": {
+  "Tofu Scramble with Peppers": {
+   "serving_size": "1 cup",
+   "calories": 210,
+   "protein_g": 17.2,
+   "carbs_g": 9.1,
+   "fat_g": 12.4,
+   "fiber_g": 2.6,
+   "sugar_g": 3.0,
+   "sodium_mg": 420,
+   "allergens": [
+    "Soy"
+   ],
+   "ingredients": [
+    "Tofu Firm",
+    "Bell Peppers",
+    "Onion",
+    "Turmeric",
+    "Nutritional Yeast"
+   ]
+  },
+  "Breakfast Potatoes": {
+   "serving_size": "3/4 cup",
+   "calories": 160,
+   "protein_g": 2.8,
+   "carbs_g": 24.5,
+   "fat_g": 6.1,
+   "fiber_g": 2.9,
+   "sugar_g": 1.1,
+   "sodium_mg": 310,
+   "allergens": [],
+   "ingredients": [
+    "Red Potatoes",
+    "Canola Oil",
+    "Paprika",
+    "Salt"
+   ]
+  },
+  "Steel Cut Oatmeal": {
+   "serving_size": "1 cup",
+   "calories": 170,
+   "protein_g": 6.0,
+   "carbs_g": 29.0,
+   "fat_g": 3.0,
+   "fiber_g": 4.5,
+   "sugar_g": 0.5,
+   "sodium_mg": 10,
+   "allergens": [],
+   "ingredients": [
+    "Steel Cut Oats",
+    "Water"
+   ]
+  },
+  "Greek Yogurt Parfait": {
+   "serving_size": "1 cup",
+   "calories": 240,
+   "protein_g": 16.5,
+   "carbs_g": 31.0,
+   "fat_g": 5.4,
+   "fiber_g": 2.1,
+   "sugar_g": 19.0,
+   "sodium_mg": 65,
+   "allergens": [
+    "Milk",
+    "Tree Nuts"
+   ],
+   "ingredients": [
+    "Greek Yogurt",
+    "Granola (Oats, Almonds, Honey)",
+    "Strawberries"
+   ]
+  },
+  "Cage-Free Scrambled Eggs": {
+   "serving_size": "1/2 cup",
+   "calories": 180,
+   "protein_g": 12.6,
+   "carbs_g": 1.4,
+   "fat_g": 13.2,
+   "fiber_g": 0,
+   "sugar_g": 0.8,
+   "sodium_mg": 190,
+   "allergens": [
+    "Eggs"
+   ],
+   "ingredients": [
+    "Liquid Eggs (Cage Free)",
+    "Canola Oil",
+    "Salt"
+   ]
+  },
+  "Turkey Sausage": {
+   "serving_size": "2 links",
+   "calories": 140,
+   "protein_g": 13.0,
+   "carbs_g": 1.0,
+   "fat_g": 9.0,
+   "fiber_g": 0,
+   "sugar_g": 0,
+   "sodium_mg": 480,
+   "allergens": [],
+   "ingredients": [
+    "Turkey",
+    "Spices"
+   ]
+  },
+  "Whole Wheat Pancakes": {
+   "serving_size": "2 pancakes",
+   "calories": 230,
+   "protein_g": 7.1,
+   "carbs_g": 38.0,
+   "fat_g": 6.0,
+   "fiber_g": 4.0,
+   "sugar_g": 8.0,
+   "sodium_mg": 420,
+   "allergens": [
+    "Wheat",
+    "Milk",
+    "Eggs",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Whole Wheat Flour",
+    "Buttermilk",
+    "Eggs",
+    "Sugar"
+   ]
+  },
+  "Lemongrass Tofu Bowl": {
+   "serving_size": "1 1/2 cup",
+   "calories": 412,
+   "protein_g": 21.6,
+   "carbs_g": 49.5,
+   "fat_g": 14.2,
+   "fiber_g": 5.1,
+   "sugar_g": 7.3,
+   "sodium_mg": 688,
+   "allergens": [
+    "Soy",
+    "Wheat",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Tofu Firm",
+    "Brown Rice",
+    "Shiitake Mushrooms",
+    "Lemongrass",
+    "Soy Sauce"
+   ]
+  },
+  "Roasted Brussels Sprouts": {
+   "serving_size": "3/4 cup",
+   "calories": 110,
+   "protein_g": 4.2,
+   "carbs_g": 11.0,
+   "fat_g": 6.5,
+   "fiber_g": 4.4,
+   "sugar_g": 2.6,
+   "sodium_mg": 190,
+   "allergens": [],
+   "ingredients": [
+    "Brussels Sprouts",
+    "Olive Oil",
+    "Garlic"
+   ]
+  },
+  "Lemon Herb Cod": {
+   "serving_size": "4 oz",
+   "calories": 150,
+   "protein_g": 24.0,
+   "carbs_g": 2.0,
+   "fat_g": 5.0,
+   "fiber_g": 0,
+   "sugar_g": 0,
+   "sodium_mg": 340,
+   "allergens": [
+    "Fish"
+   ],
+   "ingredients": [
+    "Cod",
+    "Lemon",
+    "Herbs"
+   ]
+  },
+  "Lentil & Kale Soup": {
+   "serving_size": "1 cup",
+   "calories": 190,
+   "protein_g": 11.8,
+   "carbs_g": 30.0,
+   "fat_g": 2.9,
+   "fiber_g": 9.8,
+   "sugar_g": 3.5,
+   "sodium_mg": 560,
+   "allergens": [],
+   "ingredients": [
+    "Brown Lentils",
+    "Kale",
+    "Carrots",
+    "Celery",
+    "Vegetable Broth"
+   ]
+  },
+  "Quinoa Tabbouleh": {
+   "serving_size": "3/4 cup",
+   "calories": 180,
+   "protein_g": 5.6,
+   "carbs_g": 25.0,
+   "fat_g": 7.0,
+   "fiber_g": 3.6,
+   "sugar_g": 1.8,
+   "sodium_mg": 220,
+   "allergens": [],
+   "ingredients": [
+    "Quinoa",
+    "Parsley",
+    "Tomato",
+    "Cucumber",
+    "Lemon",
+    "Olive Oil"
+   ]
+  },
+  "Black Bean Veggie Burger": {
+   "serving_size": "1 burger",
+   "calories": 390,
+   "protein_g": 16.4,
+   "carbs_g": 52.0,
+   "fat_g": 12.6,
+   "fiber_g": 10.2,
+   "sugar_g": 7.0,
+   "sodium_mg": 720,
+   "allergens": [
+    "Wheat",
+    "Gluten",
+    "Soy"
+   ],
+   "ingredients": [
+    "Black Bean Patty",
+    "Whole Wheat Bun",
+    "Lettuce",
+    "Tomato"
+   ]
+  },
+  "Grass-Fed Bison Burger": {
+   "serving_size": "1 burger",
+   "calories": 520,
+   "protein_g": 32.0,
+   "carbs_g": 34.0,
+   "fat_g": 26.0,
+   "fiber_g": 2.0,
+   "sugar_g": 6.0,
+   "sodium_mg": 680,
+   "allergens": [
+    "Wheat",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Bison",
+    "Bun"
+   ]
+  },
+  "Arugula & Mushroom Flatbread": {
+   "serving_size": "1/2 flatbread",
+   "calories": 360,
+   "protein_g": 14.2,
+   "carbs_g": 41.0,
+   "fat_g": 15.0,
+   "fiber_g": 2.4,
+   "sugar_g": 3.1,
+   "sodium_mg": 640,
+   "allergens": [
+    "Milk",
+    "Wheat",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Flatbread Dough",
+    "Mozzarella",
+    "Cremini Mushrooms",
+    "Arugula"
+   ]
+  },
+  "Cheese Pizza": {
+   "serving_size": "1 slice",
+   "calories": 290,
+   "protein_g": 12.4,
+   "carbs_g": 35.0,
+   "fat_g": 10.8,
+   "fiber_g": 1.9,
+   "sugar_g": 3.8,
+   "sodium_mg": 610,
+   "allergens": [
+    "Milk",
+    "Wheat",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Pizza Dough",
+    "Mozzarella",
+    "Tomato Sauce"
+   ]
+  },
+  "Edamame Crunch Salad": {
+   "serving_size": "1 1/2 cup",
+   "calories": 230,
+   "protein_g": 12.2,
+   "carbs_g": 18.0,
+   "fat_g": 11.5,
+   "fiber_g": 6.8,
+   "sugar_g": 6.0,
+   "sodium_mg": 380,
+   "allergens": [
+    "Soy",
+    "Sesame"
+   ],
+   "ingredients": [
+    "Edamame",
+    "Cabbage",
+    "Carrots",
+    "Sesame Dressing"
+   ]
+  },
+  "Hummus & Pita": {
+   "serving_size": "1/4 cup + 1 pita",
+   "calories": 260,
+   "protein_g": 8.6,
+   "carbs_g": 38.0,
+   "fat_g": 8.2,
+   "fiber_g": 5.5,
+   "sugar_g": 1.2,
+   "sodium_mg": 470,
+   "allergens": [
+    "Wheat",
+    "Gluten",
+    "Sesame"
+   ],
+   "ingredients": [
+    "Chickpeas",
+    "Tahini",
+    "Pita Bread",
+    "Lemon"
+   ]
+  },
+  "Chana Masala": {
+   "serving_size": "1 cup",
+   "calories": 270,
+   "protein_g": 11.3,
+   "carbs_g": 38.0,
+   "fat_g": 8.4,
+   "fiber_g": 10.6,
+   "sugar_g": 6.2,
+   "sodium_mg": 540,
+   "allergens": [],
+   "ingredients": [
+    "Chickpeas",
+    "Tomato",
+    "Onion",
+    "Garam Masala",
+    "Ginger"
+   ]
+  },
+  "Brown Rice": {
+   "serving_size": "3/4 cup",
+   "calories": 165,
+   "protein_g": 3.8,
+   "carbs_g": 34.0,
+   "fat_g": 1.3,
+   "fiber_g": 2.7,
+   "sugar_g": 0.3,
+   "sodium_mg": 5,
+   "allergens": [],
+   "ingredients": [
+    "Brown Rice",
+    "Water"
+   ]
+  },
+  "Chipotle Chicken Bowl": {
+   "serving_size": "1 1/2 cup",
+   "calories": 480,
+   "protein_g": 34.0,
+   "carbs_g": 45.0,
+   "fat_g": 16.0,
+   "fiber_g": 6.0,
+   "sugar_g": 4.0,
+   "sodium_mg": 820,
+   "allergens": [],
+   "ingredients": [
+    "Chicken",
+    "Rice",
+    "Beans"
+   ]
+  },
+  "Roasted Cauliflower Soup": {
+   "serving_size": "1 cup",
+   "calories": 160,
+   "protein_g": 4.4,
+   "carbs_g": 14.0,
+   "fat_g": 9.8,
+   "fiber_g": 3.1,
+   "sugar_g": 5.0,
+   "sodium_mg": 520,
+   "allergens": [
+    "Milk"
+   ],
+   "ingredients": [
+    "Cauliflower",
+    "Cream",
+    "Onion",
+    "Vegetable Broth"
+   ]
+  },
+  "Grilled Tempeh Skewers": {
+   "serving_size": "2 skewers",
+   "calories": 310,
+   "protein_g": 22.5,
+   "carbs_g": 18.0,
+   "fat_g": 16.4,
+   "fiber_g": 6.0,
+   "sugar_g": 5.2,
+   "sodium_mg": 450,
+   "allergens": [
+    "Soy"
+   ],
+   "ingredients": [
+    "Tempeh",
+    "Zucchini",
+    "Red Onion",
+    "Teriyaki Glaze"
+   ]
+  },
+  "Herb Roasted Salmon": {
+   "serving_size": "4 oz",
+   "calories": 260,
+   "protein_g": 25.0,
+   "carbs_g": 1.0,
+   "fat_g": 17.0,
+   "fiber_g": 0,
+   "sugar_g": 0,
+   "sodium_mg": 300,
+   "allergens": [
+    "Fish"
+   ],
+   "ingredients": [
+    "Salmon",
+    "Herbs"
+   ]
+  },
+  "Margherita Pizza": {
+   "serving_size": "1 slice",
+   "calories": 270,
+   "protein_g": 11.6,
+   "carbs_g": 33.0,
+   "fat_g": 9.9,
+   "fiber_g": 1.8,
+   "sugar_g": 3.2,
+   "sodium_mg": 560,
+   "allergens": [
+    "Milk",
+    "Wheat",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Pizza Dough",
+    "Fresh Mozzarella",
+    "Tomato",
+    "Basil"
+   ]
+  },
+  "Paneer Tikka Salad": {
+   "serving_size": "1 1/2 cup",
+   "calories": 330,
+   "protein_g": 17.8,
+   "carbs_g": 14.0,
+   "fat_g": 22.5,
+   "fiber_g": 3.9,
+   "sugar_g": 6.0,
+   "sodium_mg": 610,
+   "allergens": [
+    "Milk"
+   ],
+   "ingredients": [
+    "Paneer",
+    "Mixed Greens",
+    "Bell Peppers",
+    "Yogurt Marinade"
+   ]
+  },
+  "Sweet Potato & Yam Tacos": {
+   "serving_size": "2 tacos",
+   "calories": 340,
+   "protein_g": 7.4,
+   "carbs_g": 56.0,
+   "fat_g": 10.2,
+   "fiber_g": 8.8,
+   "sugar_g": 9.0,
+   "sodium_mg": 480,
+   "allergens": [],
+   "ingredients": [
+    "Sweet Potato",
+    "Yam",
+    "Corn Tortillas",
+    "Black Beans",
+    "Salsa"
+   ]
+  }
+ }
+}

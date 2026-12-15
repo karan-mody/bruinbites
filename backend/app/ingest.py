@@ -1,6 +1,6 @@
 """Persist scraped menus and protein estimates to the database."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models import DiningHall, MenuItem, MenuOffering, ProteinEstimate
 from app.protein import Estimate, load_estimates, match_estimate
 from app.scraper.halls import HallConfig
+from app.scraper.nutrition import NutritionFacts
 from app.scraper.parser import ParsedItem
 
 
@@ -55,12 +56,24 @@ def get_or_create_hall(session: Session, config: HallConfig) -> DiningHall:
     return hall
 
 
+def _find_item(session: Session, parsed: ParsedItem) -> MenuItem | None:
+    if parsed.recipe_id:
+        item = session.scalar(select(MenuItem).where(MenuItem.recipe_id == parsed.recipe_id))
+        if item:
+            return item
+    # Fall back to a dish with the same name that has no recipe id yet.
+    return session.scalar(
+        select(MenuItem).where(MenuItem.name == parsed.name, MenuItem.recipe_id.is_(None))
+    )
+
+
 def _get_or_create_item(session: Session, parsed: ParsedItem) -> MenuItem:
-    item = session.scalar(select(MenuItem).where(MenuItem.name == parsed.name))
+    item = _find_item(session, parsed)
     if item is None:
         item = MenuItem(name=parsed.name)
         session.add(item)
     # Menu tags are the source of truth for diet info, so refresh them on every scrape.
+    item.name = parsed.name
     item.recipe_id = parsed.recipe_id or item.recipe_id
     item.is_vegetarian = parsed.is_vegetarian
     item.is_vegan = parsed.is_vegan
@@ -84,7 +97,7 @@ def save_menu(
     )
     seen: set[tuple[str, str, str]] = set()
     for parsed in items:
-        key = (parsed.name, parsed.meal_period, parsed.station)
+        key = (parsed.recipe_id or parsed.name, parsed.meal_period, parsed.station)
         if key in seen:
             continue
         seen.add(key)
@@ -101,3 +114,33 @@ def save_menu(
     session.flush()
     apply_estimates(session)
     return len(seen)
+
+
+def items_missing_nutrition(session: Session) -> list[MenuItem]:
+    """Dishes that link a nutrition page we have not fetched yet."""
+    return list(
+        session.scalars(
+            select(MenuItem).where(
+                MenuItem.recipe_id.is_not(None), MenuItem.nutrition_fetched_at.is_(None)
+            )
+        )
+    )
+
+
+def save_nutrition(session: Session, item: MenuItem, facts: NutritionFacts) -> None:
+    """Store a dish's nutrition facts. Real protein data replaces any estimate."""
+    item.serving_size = facts.serving_size
+    item.calories = facts.calories
+    item.carbs_g = facts.carbs_g
+    item.fat_g = facts.fat_g
+    item.saturated_fat_g = facts.saturated_fat_g
+    item.fiber_g = facts.fiber_g
+    item.sugar_g = facts.sugar_g
+    item.sodium_mg = facts.sodium_mg
+    item.ingredients = "\n".join(facts.ingredients)
+    item.allergens = ",".join(facts.allergens)
+    item.nutrition_fetched_at = datetime.now(UTC).replace(tzinfo=None)
+    if facts.protein_g is not None:
+        item.protein_g = facts.protein_g
+        item.protein_source = "nutrition"
+    session.flush()

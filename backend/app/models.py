@@ -5,9 +5,9 @@ The schema separates *what a dish is* (MenuItem) from *when and where it is serv
 reused every day the dish appears, and makes adding more halls or dates a data change only.
 """
 
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import Date, Float, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Date, DateTime, Float, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -25,20 +25,35 @@ class DiningHall(Base):
 
 
 class MenuItem(Base):
+    """A dish. Identified by UCLA's recipe id when the menu links one, else by name."""
+
     __tablename__ = "menu_items"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(256), unique=True, index=True)
-    recipe_id: Mapped[str | None] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(256), index=True)
+    recipe_id: Mapped[str | None] = mapped_column(String(32), unique=True)
     is_vegetarian: Mapped[bool] = mapped_column(default=False)
     is_vegan: Mapped[bool] = mapped_column(default=False)
     # Comma-separated dietary/allergen tags as shown on the menu, e.g. "Vegan,Contains Soy".
     tags: Mapped[str] = mapped_column(String(512), default="")
 
     protein_g: Mapped[float | None] = mapped_column(Float)
-    # Where protein_g came from: "estimate" (hand-entered table) or, later, "nutrition"
-    # (scraped from the item's nutrition page). None when unknown.
+    # Where protein_g came from: "nutrition" (UCLA's nutrition page for the dish) or
+    # "estimate" (hand-entered table, used when there is no nutrition page). None if unknown.
     protein_source: Mapped[str | None] = mapped_column(String(32))
+
+    # Full nutrition facts for one serving, from the dish's nutrition page.
+    serving_size: Mapped[str | None] = mapped_column(String(64))
+    calories: Mapped[float | None] = mapped_column(Float)
+    carbs_g: Mapped[float | None] = mapped_column(Float)
+    fat_g: Mapped[float | None] = mapped_column(Float)
+    saturated_fat_g: Mapped[float | None] = mapped_column(Float)
+    fiber_g: Mapped[float | None] = mapped_column(Float)
+    sugar_g: Mapped[float | None] = mapped_column(Float)
+    sodium_mg: Mapped[float | None] = mapped_column(Float)
+    ingredients: Mapped[str] = mapped_column(Text, default="")  # newline-separated
+    allergens: Mapped[str] = mapped_column(String(256), default="")  # comma-separated
+    nutrition_fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     offerings: Mapped[list["MenuOffering"]] = relationship(back_populates="item")
 
