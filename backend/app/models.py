@@ -89,3 +89,44 @@ class ProteinEstimate(Base):
     keyword: Mapped[str] = mapped_column(String(128), unique=True)
     protein_g: Mapped[float] = mapped_column(Float)
     serving: Mapped[str] = mapped_column(String(64), default="1 serving")
+
+
+class Student(Base):
+    """A student who proved they have an email address at their school."""
+
+    __tablename__ = "students"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
+    school_slug: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    verified_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class VerificationCode(Base):
+    """A one-time code emailed to a student. Only a hash of the code is stored."""
+
+    __tablename__ = "verification_codes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    school_slug: Mapped[str] = mapped_column(String(64))
+    code_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    attempts: Mapped[int] = mapped_column(default=0)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+
+
+class AuthSession(Base):
+    """A signed-in browser. The token itself lives only in the browser; we keep its hash."""
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+    student: Mapped[Student] = relationship()

@@ -119,3 +119,39 @@ class PlanOut(BaseModel):
     meals: list[PlannedMealOut]
     missing_meals: list[str]
     totals: PlanTotalsOut
+
+
+class SchoolOut(BaseModel):
+    slug: str
+    name: str
+    short_name: str
+    email_domains: list[str]
+    color: str
+    menu_system: str
+    hall_count: int
+
+
+class StartSignInIn(BaseModel):
+    email: str
+    school: str
+
+
+class StartSignInOut(BaseModel):
+    email: str
+    school: str
+    expires_in_seconds: int
+
+
+class VerifyIn(BaseModel):
+    email: str
+    code: str
+
+
+class StudentOut(BaseModel):
+    email: str
+    school: SchoolOut
+
+
+class SignedInOut(BaseModel):
+    token: str
+    student: StudentOut

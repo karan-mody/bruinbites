@@ -4,17 +4,18 @@ from contextlib import asynccontextmanager
 from datetime import date
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import queries
+from app import auth, queries
 from app.combos import RankBy, top_combos
 from app.config import CORS_ORIGINS
 from app.db import SessionLocal, get_session, init_db
+from app.email import EmailSender, make_sender
 from app.ingest import sync_halls
-from app.models import DiningHall
+from app.models import DiningHall, Student
 from app.planner import MEAL_SOURCES, Targets, plan_day
 from app.preferences import Preferences, parse_preferences
 from app.schemas import (
@@ -30,9 +31,15 @@ from app.schemas import (
     PlannedMealOut,
     PlanOut,
     PlanTotalsOut,
+    SchoolOut,
+    SignedInOut,
+    StartSignInIn,
+    StartSignInOut,
+    StudentOut,
     TargetsOut,
+    VerifyIn,
 )
-from app.schools import HALLS
+from app.schools import HALLS, SCHOOLS, SchoolConfig, get_school
 
 
 @asynccontextmanager
@@ -45,7 +52,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="BruinBites API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
-    CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET"], allow_headers=["*"]
+    CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["*"]
 )
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -81,6 +88,49 @@ def _date_or_404(session: Session, hall: DiningHall, requested: date | None) -> 
     if served_on is None:
         raise HTTPException(status_code=404, detail=f"No menus saved for {hall.name} yet")
     return served_on
+
+
+_email_sender: EmailSender | None = None
+
+
+def get_email_sender() -> EmailSender:
+    global _email_sender
+    if _email_sender is None:
+        _email_sender = make_sender()
+    return _email_sender
+
+
+def _bearer(authorization: str | None) -> str | None:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip() or None
+    return None
+
+
+def get_student(
+    session: SessionDep, authorization: Annotated[str | None, Header()] = None
+) -> Student | None:
+    """The signed-in student, or None for visitors."""
+    token = _bearer(authorization)
+    return auth.student_for_token(session, token) if token else None
+
+
+StudentDep = Annotated[Student | None, Depends(get_student)]
+
+
+def _school_out(school: SchoolConfig) -> SchoolOut:
+    return SchoolOut(
+        slug=school.slug,
+        name=school.name,
+        short_name=school.short_name,
+        email_domains=list(school.email_domains),
+        color=school.color,
+        menu_system=school.source,
+        hall_count=len(school.halls) + len(school.shared_halls),
+    )
+
+
+def _auth_error(exc: auth.AuthError) -> HTTPException:
+    return HTTPException(status_code=exc.status, detail=str(exc))
 
 
 @app.get("/api/health")
@@ -243,3 +293,60 @@ def get_plan(
             for m in plan.meals
         ],
     )
+
+
+@app.get("/api/schools", response_model=list[SchoolOut])
+def list_schools():
+    """Every supported school, alphabetically."""
+    return [_school_out(s) for s in sorted(SCHOOLS.values(), key=lambda s: s.name)]
+
+
+@app.post("/api/auth/start", response_model=StartSignInOut, status_code=202)
+def start_sign_in(
+    body: StartSignInIn,
+    session: SessionDep,
+    sender: Annotated[EmailSender, Depends(get_email_sender)],
+):
+    """Email a 6-digit code to a school address."""
+    try:
+        started = auth.start_verification(session, body.email, body.school)
+    except auth.AuthError as exc:
+        raise _auth_error(exc) from None
+    sender.send_code(started.email, started.code, started.school.name)
+    session.commit()
+    return StartSignInOut(
+        email=started.email,
+        school=started.school.slug,
+        expires_in_seconds=int(auth.CODE_TTL.total_seconds()),
+    )
+
+
+@app.post("/api/auth/verify", response_model=SignedInOut)
+def verify_sign_in(body: VerifyIn, session: SessionDep):
+    """Trade the emailed code for a session token."""
+    try:
+        student, token = auth.verify_code(session, body.email, body.code)
+    except auth.AuthError as exc:
+        session.commit()  # keep the failed attempt count
+        raise _auth_error(exc) from None
+    session.commit()
+    return SignedInOut(token=token, student=_student_out(student))
+
+
+def _student_out(student: Student) -> StudentOut:
+    return StudentOut(email=student.email, school=_school_out(get_school(student.school_slug)))
+
+
+@app.get("/api/me", response_model=StudentOut)
+def me(student: StudentDep):
+    if student is None:
+        raise HTTPException(status_code=401, detail="Not signed in")
+    return _student_out(student)
+
+
+@app.post("/api/auth/logout", status_code=204)
+def logout(session: SessionDep, authorization: Annotated[str | None, Header()] = None):
+    if token := _bearer(authorization):
+        auth.sign_out(session, token)
+        session.commit()
+    return Response(status_code=204)

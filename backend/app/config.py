@@ -18,3 +18,12 @@ CORS_ORIGINS = [
 ]
 
 PROTEIN_ESTIMATES_PATH = DATA_DIR / "protein_estimates.json"
+
+# Used to hash verification codes and session tokens. Set a long random value in production.
+SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-secret-change-me")
+
+# How verification emails are sent: "console" prints the code to the server log (local
+# development), "resend" sends a real email through https://resend.com.
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "console")
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+EMAIL_FROM = os.getenv("EMAIL_FROM", "BruinBites <verify@bruinbites.dev>")
