@@ -23,28 +23,46 @@ yet (see "Verification" below).
 
 ## Schools supported
 
-| School | Dining locations | Menu system | Email domains |
+| School | Dining locations | Menu system | Verify with |
 | --- | --- | --- | --- |
-| UCLA | 4 dining halls + 7 takeout spots | UCLA website | ucla.edu, g.ucla.edu |
-| UC Santa Cruz | 5 dining halls (discovered automatically) | FoodPro | ucsc.edu |
-| UC Riverside | Glasgow, Lothian (discovered automatically) | FoodPro | ucr.edu |
-| Claremont McKenna | Collins, Malott, McConnell (5C cross-dining) | Bon Appétit | cmc.edu, *.cmc.edu |
-| Scripps | Malott, Collins, McConnell | Bon Appétit | scrippscollege.edu |
-| Pitzer | McConnell, Collins, Malott | Bon Appétit | pitzer.edu, students.pitzer.edu |
-| Santa Clara University | The Marketplace | Bon Appétit | scu.edu |
-| Pepperdine | Waves Café | Bon Appétit | pepperdine.edu |
+| UCLA | Bruin Plate, De Neve, Epicuria at Covel, Spice Kitchen + 7 takeout spots | UCLA website | @ucla.edu, @g.ucla.edu |
+| UC Santa Cruz | Cowell/Stevenson, Crown/Merrill, Porter/Kresge, Rachel Carson/Oakes, College Nine/John R. Lewis | FoodPro | @ucsc.edu |
+| UC Riverside | Lothian, Glasgow | FoodPro | @ucr.edu |
+| Claremont McKenna | Collins, plus Malott and McConnell (5C cross-dining) | Bon Appétit | @cmc.edu |
+| Scripps | Malott, plus Collins and McConnell | Bon Appétit | @scrippscollege.edu |
+| Pitzer | McConnell, plus Collins and Malott | Bon Appétit | @pitzer.edu |
+| Santa Clara University | The Marketplace | Bon Appétit | @scu.edu |
+| Pepperdine | Waves Café | Bon Appétit | @pepperdine.edu |
+
+Subdomains of a school's domain also count (for example @students.pitzer.edu).
+
+## Adding a school
+
+1. If its menu system already has a plug-in (`backend/app/sources/`), add a
+   `SchoolConfig` to `backend/app/schools.py` with its halls, email domains and the
+   plug-in's settings (a FoodPro `locationNum`, a Bon Appétit café URL, a Nutrislice
+   district and school). That's it: the API, sign-up and website pick it up.
+2. Otherwise write a plug-in: a class with `fetch_menu(school, hall, date)` returning
+   `ParsedItem`s, and `fetch_nutrition(school, recipe_id)` if nutrition lives on a
+   separate page. Keep the parsing in pure functions and test them against a saved page.
+
+Next in line: UT Austin and the Ivy League. Several of them (Yale, and many others
+nationally) use Nutrislice, which already has a plug-in, so they mostly need
+configuration once their district and school ids are confirmed.
 
 ## Verification
 
-The development sandbox could not reach these sites, so each plug-in is written against
-the documented page or API structure and tested against saved samples:
+The development sandbox could not reach any of these sites, so each plug-in is written
+against the documented page or API structure and tested against synthetic sample pages
+shaped like the real ones (`backend/tests/fixtures/sources/`):
 
 - UCLA: hall page layout used by several active student projects (2026).
-- FoodPro: a trimmed real capture of nutrition.sa.ucsc.edu from July 2026, plus the
-  label page structure used by FoodPro readers at UMD and UConn.
-- Bon Appétit: the `Bamco.menu_items` / `Bamco.dayparts` data embedded in each day page,
-  confirmed by an independent project in September 2026.
-- Nutrislice: the public `api.nutrislice.com` menu API used by many projects.
+- FoodPro: the short menu, long menu and nutrition label layouts used by the UCSC and UCR
+  portals (both handled: UCR links each dish to its label on the short menu, UCSC only on
+  each meal's long menu).
+- Bon Appétit: the `Bamco.menu_items` / `Bamco.dayparts` data embedded in each café's day
+  page, confirmed by an independent project in September 2026.
+- Nutrislice: the public `api.nutrislice.com` weekly menu API.
 
-The first live run of `python -m app.cli daily` per school is the real test; if a site
-changed, the fix is limited to that school's plug-in.
+The first live run of `python -m app.cli daily --school <slug>` per school is the real
+test. If a site changed, the fix is limited to that school's plug-in.

@@ -1,23 +1,35 @@
 # BruinBites
 
-**Find the highest-protein plates at every UCLA dining hall, with full macros.**
+**Find the highest-protein plates in your college dining halls, with full macros.**
 
-BruinBites scrapes the daily menus and nutrition facts from [UCLA Dining](https://dining.ucla.edu/)
-and recommends the top 3 combos you can build from different stations for each meal,
-filtered by your diet, allergens and ingredient dislikes, with a complete macro breakdown
-and adjustable portions.
+BruinBites reads the daily menus and nutrition facts from college dining sites, starting
+with UCLA and now covering 8 California schools. Pick your school (or verify your student
+email), and it recommends the top 3 combos you can build from different stations for each
+meal, plans a whole day of meals to hit your protein and calorie targets, and filters
+everything by your diet, allergens and ingredient dislikes.
 
 ![Top combos view](docs/screenshot.png)
 
 ![Daily plan view](docs/screenshot-plan.png)
 
+![A verified Pitzer student's view](docs/screenshot-school.png)
+
+![Verifying a school email](docs/screenshot-verify.png)
+
 <p align="center"><img src="docs/screenshot-mobile.png" alt="BruinBites on mobile" width="300"></p>
 
 ## Features
 
-- **Every dining hall:** the four residential halls (Bruin Plate, De Neve, Epicuria,
-  Spice Kitchen) and seven takeout spots, scraped with one command.
-- **Exact nutrition:** each dish's UCLA nutrition page is scraped once for its serving
+- **8 schools, 23 dining locations:** UCLA, UC Santa Cruz, UC Riverside, Claremont
+  McKenna, Scripps, Pitzer, Santa Clara and Pepperdine. Claremont students also see the
+  other colleges' halls they can eat at. See [school coverage](docs/school-coverage.md).
+- **Pluggable menu sources:** one plug-in per menu system (UCLA's site, FoodPro,
+  Bon Appétit, Nutrislice), so adding a school on a supported system is a config entry.
+- **Student sign-in by school email:** enter your school address, get a 6-digit code,
+  and the site remembers you and shows your school's halls in your school's colors.
+- **Every dining hall:** at UCLA, the four residential halls (Bruin Plate, De Neve,
+  Epicuria, Spice Kitchen) and seven takeout spots, scraped with one command.
+- **Exact nutrition:** each dish's nutrition page is scraped once for its serving
   size, calories, protein, carbs, fat, fiber, sugar, sodium, ingredients and allergens.
   Hand-entered protein estimates are the fallback for dishes without one.
 - **Food preferences:** vegetarian, vegan or anything; allergens to avoid; ingredients to
@@ -40,33 +52,38 @@ and adjustable portions.
 
 | Layer    | Tech                                              |
 | -------- | ------------------------------------------------- |
-| Scraper  | Python, Requests, BeautifulSoup                   |
+| Scrapers | Python, Requests, BeautifulSoup (one plug-in per menu system) |
 | Backend  | FastAPI, SQLAlchemy 2.0, Pydantic                 |
 | Database | SQLite (local), any SQLAlchemy URL such as Postgres in production |
 | Frontend | React 19, TypeScript, Vite                        |
 | Testing  | pytest, Vitest, React Testing Library             |
+| Auth     | Email codes (HMAC-hashed), session tokens, Resend for email |
 | CI       | GitHub Actions (lint, tests, type check, build)   |
 
 ## How it works
 
 ```
-dining.ucla.edu ──► menu scraper ──────┐
-  (hall pages)                         ▼
-                                   database ◄── protein_estimates.json (fallback)
-dining.ucla.edu ──► nutrition ─────────┘
-  (dish pages)        scraper          │
-                          FastAPI (preferences, combo ranking, macros)
-                                       │
-                         React frontend (portions, macro split)
+ UCLA site ─┐
+ FoodPro  ──┤  menu source     schools.py
+ Bon Appétit┤──► plug-ins ──►  (which halls,   ──► database ◄── protein_estimates.json
+ Nutrislice ┘                   which plug-in)         │           (fallback)
+                                                        ▼
+                     FastAPI (school scoping, sign-in, preferences, combos, planner)
+                                                        │
+                     React frontend (school picker, portions, macro split, daily plan)
 ```
 
-1. `app/scraper/parser.py` walks the hall page in order: meal heading, then station, then
-   dish cards, reading diet tags from the menu icons. Parsing is pure (HTML in, data out),
-   so it's tested against a saved page without network access.
-2. `app/scraper/nutrition.py` parses each dish's nutrition page. Pages are fetched only
-   for dishes not seen before, with a delay between requests.
-3. `app/ingest.py` saves everything. Dishes are stored once in `menu_items` (keyed by
-   UCLA's recipe id) and linked to each day/meal/station in `menu_offerings`, so
+1. `app/schools.py` lists each school: its email domains, its halls, which menu system
+   it uses and that system's settings (a FoodPro location number, a Bon Appétit café
+   URL...). Halls can be shared between schools, like the Claremont Colleges'.
+2. `app/sources/` has one plug-in per menu system. Each turns a hall's day into the same
+   list of dishes (meal, station, diet and allergen tags, and nutrition when the menu
+   includes it). Parsing is pure (HTML or JSON in, data out), so every plug-in is tested
+   against saved sample pages without network access. Systems that keep nutrition on a
+   separate page per dish (UCLA, FoodPro) fetch it only for dishes not seen before, with
+   a delay between requests.
+3. `app/ingest.py` saves everything. Dishes are stored once per school in `menu_items`
+   (keyed by the menu system's dish id) and linked to each day/meal/station in `menu_offerings`, so
    nutrition is fetched once per dish. Re-scraping a day replaces it, which makes daily
    cron runs safe. Real nutrition data always wins over estimates.
 4. `app/preferences.py` filters dishes by diet, allergens (normalized from both menu icons
@@ -81,15 +98,23 @@ dining.ucla.edu ──► nutrition ─────────┘
    term; no dish twice), then fine-tunes portions in half-serving steps.
 7. `app/jobs.py` runs scrapes for the CLI and the daily job, using Los Angeles time so a
    UTC server doesn't scrape "tomorrow" in the evening.
+8. `app/auth.py` handles sign-in. The email must be at one of the school's domains
+   (subdomains count). The 6-digit code expires in 10 minutes, allows 5 guesses, can be
+   re-sent after 60 seconds, and is stored only as an HMAC. A correct code returns a
+   30-day session token, also stored hashed. Every API request is about one school:
+   `?school=`, else the signed-in student's school, else UCLA.
 
 ### Database schema
 
 | Table               | Purpose                                                        |
 | ------------------- | -------------------------------------------------------------- |
-| `dining_halls`      | Halls (slug, name, menu URL)                                   |
-| `menu_items`        | Each unique dish: diet flags, allergens, ingredients, serving size, calories and macros, and where the protein value came from |
+| `dining_halls`      | Halls (slug, name, menu URL, school)                           |
+| `menu_items`        | Each unique dish at a school: diet flags, allergens, ingredients, serving size, calories and macros, and where the protein value came from |
 | `menu_offerings`    | When/where a dish is served: hall, date, meal period, station  |
 | `protein_estimates` | Hand-entered keyword → grams of protein per serving            |
+| `students`          | Verified students: email and school                            |
+| `verification_codes`| Hashed one-time codes with expiry and attempt count            |
+| `auth_sessions`     | Hashed session tokens with expiry                              |
 
 ## Running locally
 
@@ -101,9 +126,9 @@ cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-python -m app.cli scrape --hall all   # scrape today's menus + nutrition for every hall
+python -m app.cli daily --days-ahead 0   # scrape today's menus + nutrition at every school
 # or, if the dining halls are closed (e.g. during break):
-python -m app.cli load-sample     # demo menus for two halls with nutrition, no network
+python -m app.cli load-sample     # demo menus (2 UCLA halls + 1 Claremont café), no network
 
 uvicorn app.main:app --reload     # API at http://localhost:8000 (docs at /docs)
 
@@ -113,6 +138,11 @@ npm install
 npm run dev                       # open http://localhost:5173
 ```
 
+Signing in locally: verification codes are printed in the API's terminal instead of being
+emailed (`[email] to=you@ucla.edu code=123456`). To send real email, set
+`EMAIL_BACKEND=resend`, `RESEND_API_KEY` and `EMAIL_FROM`. Always set `SECRET_KEY` to a
+long random value in production.
+
 Other CLI commands:
 
 ```bash
@@ -120,6 +150,7 @@ python -m app.cli scrape --hall de-neve --date 2027-01-06   # one hall, a specif
 python -m app.cli scrape --skip-nutrition            # menus only (faster)
 python -m app.cli nutrition                          # fetch nutrition still missing
 python -m app.cli daily                              # what the scheduled job runs
+python -m app.cli daily --school ucsc --school ucr    # only some schools
 python -m app.cli load-html saved_page.html --date 2027-01-06
 python -m app.cli estimates                          # re-apply protein_estimates.json
 ```
@@ -127,24 +158,30 @@ python -m app.cli estimates                          # re-apply protein_estimate
 ### Tests
 
 ```bash
-cd backend && pytest        # parsers, preferences, ingest, ranking, macros, API
-cd frontend && npm test     # components, portion math, saved preferences
+cd backend && pytest        # plug-in parsers, sign-in, preferences, ranking, planner, API
+cd frontend && npm test     # components, school picker and sign-in, portion math
 ```
 
 ## API
 
 | Endpoint                         | Description                                          |
 | -------------------------------- | ---------------------------------------------------- |
-| `GET /api/halls`                 | All halls, with the date of each one's latest menu   |
+| `GET /api/schools`               | Supported schools, their email domains and colors    |
+| `GET /api/halls`                 | A school's halls, with each one's latest menu date   |
 | `GET /api/halls/{slug}/dates`    | Days with saved menus                                |
 | `GET /api/halls/{slug}/menu`     | Menu grouped by meal, with nutrition per dish        |
 | `GET /api/halls/{slug}/combos`   | Top combos for a meal, with macro totals             |
-| `GET /api/plan`                  | A day's meal plan across halls for given targets     |
+| `GET /api/plan`                  | A day's meal plan across a school's halls            |
+| `POST /api/auth/start`           | Email a code: `{"email", "school"}`                  |
+| `POST /api/auth/verify`          | Trade the code for a token: `{"email", "code"}`      |
+| `GET /api/me`                    | The signed-in student (`Authorization: Bearer ...`)  |
+| `POST /api/auth/logout`          | End the session                                      |
 
 Shared query parameters:
 
 | Param      | Example            | Meaning                                                  |
 | ---------- | ------------------ | -------------------------------------------------------- |
+| `school`   | `ucsc`             | For halls and plans; defaults to your school, else UCLA  |
 | `date`     | `2027-01-06`       | Defaults to today, else the most recent saved menu       |
 | `diet`     | `vegan`            | `vegetarian` (default), `vegan` or `any`                 |
 | `avoid`    | `milk,soy`         | Allergens: milk, eggs, soy, wheat, gluten, peanuts, tree_nuts, sesame, fish, shellfish |
@@ -154,14 +191,16 @@ Combo-only parameters: `meal`, `size` (dishes per plate, default 3), `limit` (de
 `rank_by` (`protein` or `lean`), `max_calories`.
 
 Plan parameters: `protein` and `calories` (required), `carbs`, `fat`, `meals`
-(default `breakfast,lunch,dinner`), `halls` (comma-separated slugs, default all).
+(default `breakfast,lunch,dinner`), `halls` (comma-separated slugs, default all of the
+school's halls).
 Example: `/api/plan?protein=150&calories=2200&diet=vegan&avoid=soy`.
 
 ## Deploying (free tier)
 
 - **API:** Render web service, root `backend`, start command
   `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `DATABASE_URL` to a free Postgres
-  (e.g. Neon) and `CORS_ORIGINS` to the frontend URL.
+  (e.g. Neon), `CORS_ORIGINS` to the frontend URL, `SECRET_KEY` to a random value, and
+  `EMAIL_BACKEND=resend` with `RESEND_API_KEY` and `EMAIL_FROM` for real sign-in emails.
 - **Frontend:** Vercel, root `frontend`, with `VITE_API_URL` set to the API URL.
 - **Daily updates:** add a `DATABASE_URL` repository secret. The
   [Daily menu scrape](.github/workflows/daily-scrape.yml) workflow then runs every
@@ -175,12 +214,13 @@ Example: `/api/plan?protein=150&calories=2200&diet=vegan&avoid=soy`.
 - [x] Food preferences, macro breakdown and adjustable portions
 - [x] Daily auto-updates via a scheduled GitHub Action
 - [x] Goal-based daily meal planner
-- [ ] More schools: pluggable menu sources and school-email sign-up
+- [x] More schools: pluggable menu sources and school-email sign-up
+- [ ] UT Austin and the Ivy League (several use Nutrislice, which already has a plug-in)
 - [ ] Log what you actually ate and track progress over the week
 - [ ] Database migrations with Alembic (for now, delete `bruinbites.db` after schema changes)
 
 ## Notes
 
-Nutrition comes from UCLA's published values; dishes marked "est." use hand-entered
-estimates and are meant as a guide. Menu data
-belongs to UCLA Dining; this is a student project and is not affiliated with UCLA.
+Nutrition comes from each dining service's published values; dishes marked "est." use
+hand-entered estimates and are meant as a guide. Menu data belongs to each school's dining
+service; this is a student project and is not affiliated with any school.
