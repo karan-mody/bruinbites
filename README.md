@@ -3,7 +3,8 @@
 **Find the highest-protein plates in your college dining halls, with full macros.**
 
 BruinBites reads the daily menus and nutrition facts from college dining sites, starting
-with UCLA and now covering 8 California schools. Pick your school (or verify your student
+with UCLA and now covering 13 California schools, including every UC campus with
+undergraduate dining except UC Merced. Pick your school (or verify your student
 email), and it recommends the top 3 combos you can build from different stations for each
 meal, plans a whole day of meals to hit your protein and calorie targets, filters
 everything by your diet, allergens and ingredient dislikes, and keeps a meal log with a
@@ -23,11 +24,13 @@ calendar of your macros over time.
 
 ## Features
 
-- **8 schools, 23 dining locations:** UCLA, UC Santa Cruz, UC Riverside, Claremont
-  McKenna, Scripps, Pitzer, Santa Clara and Pepperdine. Claremont students also see the
+- **13 schools, 46 dining locations:** UCLA, UC Berkeley, UC Davis, UC Irvine,
+  UC San Diego, UC Santa Barbara, UC Santa Cruz, UC Riverside, Claremont McKenna,
+  Scripps, Pitzer, Santa Clara and Pepperdine. Claremont students also see the
   other colleges' halls they can eat at. See [school coverage](docs/school-coverage.md).
-- **Pluggable menu sources:** one plug-in per menu system (UCLA's site, FoodPro,
-  Bon Appétit, Nutrislice), so adding a school on a supported system is a config entry.
+- **Pluggable menu sources:** one plug-in per menu system (9 so far: UCLA's site,
+  FoodPro, Bon Appétit, Nutrislice, MyDiningHub, and the Berkeley, Davis, San Diego and
+  Santa Barbara sites), so adding a school on a supported system is a config entry.
 - **Student sign-in by school email:** enter your school address, get a 6-digit code,
   and the site remembers you and shows your school's halls in your school's colors.
 - **Every dining hall:** at UCLA, the four residential halls (Bruin Plate, De Neve,
@@ -70,10 +73,14 @@ calendar of your macros over time.
 ## How it works
 
 ```
- UCLA site ─┐
- FoodPro  ──┤  menu source     schools.py
- Bon Appétit┤──► plug-ins ──►  (which halls,   ──► database ◄── protein_estimates.json
- Nutrislice ┘                   which plug-in)         │           (fallback)
+ UCLA site ──┐
+ FoodPro   ──┤
+ Bon Appétit─┤  menu source     schools.py
+ Nutrislice ─┼──► plug-ins ──►  (which halls,   ──► database ◄── protein_estimates.json
+ MyDiningHub─┤                   which plug-in)         │           (fallback)
+ Berkeley, ──┘
+ Davis, UCSD,
+ UCSB sites
                                                         ▼
                      FastAPI (school scoping, sign-in, preferences, combos, planner)
                                                         │
