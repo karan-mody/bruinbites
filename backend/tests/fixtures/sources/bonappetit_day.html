@@ -1,0 +1,11 @@
+<!-- Synthetic Bon Appétit café day page. -->
+<html><head></head><body>
+<h1>Sample Café</h1>
+<script>
+Bamco = window.Bamco || {};
+Bamco.menu_items = {"501":{"id":"501","label":"tofu banh mi bowl","station":"<strong>@grill</strong>","description":"","tier":1,"cor_icon":{"4":"Vegan","18":"Contains Soy"},"nutrition_details":{"calories":{"label":"Calories","value":"480","unit":""},"servingSize":{"label":"Serving Size","value":"12.5","unit":"oz"},"proteinContent":{"value":"24","unit":"g"},"carbohydrateContent":{"value":"55","unit":"g"},"fatContent":{"value":"17","unit":"g"},"saturatedFatContent":{"value":"2","unit":"g"},"fiberContent":{"value":"6","unit":"g"},"sugarContent":{"value":"< 1","unit":"g"},"sodiumContent":{"value":"910","unit":"mg"}}},"502":{"id":"502","label":"Greek Yogurt Parfait","station":"@breakfast","cor_icon":{"1":"Vegetarian","9":"Contains Milk"},"nutrition_details":{"calories":{"value":"260"},"proteinContent":{"value":"15"},"carbohydrateContent":{"value":"38"},"fatContent":{"value":"6"}}},"503":{"id":"503","label":"Carved Turkey","station":"@carvery","cor_icon":[],"nutrition_details":[]}};
+Bamco.dayparts = {};
+Bamco.dayparts['1'] = {"id":"1","label":"Breakfast","starttime":"07:30","endtime":"10:00","stations":[{"id":"9","label":"@breakfast","items":["502"]}]};
+Bamco.dayparts['3'] = {"id":"3","label":"Dinner","starttime":"17:00","endtime":"20:00","stations":[{"id":"7","label":"@grill","items":["501","999"]},{"id":"8","label":"@carvery","items":["503"]}]};
+</script>
+</body></html>

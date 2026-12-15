@@ -1,0 +1,26 @@
+{
+  "start_date": "2026-12-14",
+  "days": [
+    {"date": "2026-12-15", "menu_items": [
+      {"is_station_header": true, "text": "Wrong Day", "food": null}
+    ]},
+    {"date": "2026-12-16", "menu_items": [
+      {"is_station_header": true, "text": "Entrees", "food": null},
+      {"is_station_header": false, "text": "", "food": {
+        "id": 7001, "name": "Chickpea Curry", "ingredients": "Chickpeas, Coconut Milk, Tomato",
+        "rounded_nutrition_info": {"calories": 390, "g_protein": 16, "g_carbs": 48, "g_fat": 14,
+          "g_saturated_fat": 9, "g_fiber": 11, "g_sugar": 7, "mg_sodium": 640},
+        "serving_size_info": {"serving_size_amount": "1", "serving_size_unit": "cup"},
+        "icons": {"food_icons": [{"name": "Vegan", "slug": "vegan"}]}
+      }},
+      {"is_station_header": true, "text": "Grill", "food": null},
+      {"is_station_header": false, "text": "", "food": {
+        "id": 7002, "name": "Cheese Quesadilla", "ingredients": "",
+        "rounded_nutrition_info": {"calories": 520, "g_protein": 22, "g_carbs": 44, "g_fat": 28},
+        "serving_size_info": {"serving_size_amount": null, "serving_size_unit": null},
+        "icons": {"food_icons": [{"name": "Vegetarian", "slug": "vegetarian"}, {"name": "Milk", "slug": "milk"}]}
+      }},
+      {"is_station_header": false, "text": "Ask about today's special", "food": null}
+    ]}
+  ]
+}

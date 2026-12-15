@@ -74,7 +74,7 @@ def test_takeout_meal_periods():
     ]
 
 
-def test_every_hall_has_a_dining_ucla_url():
-    for hall in HALLS.values():
+def test_every_ucla_hall_has_a_dining_ucla_url():
+    for hall in (h for h in HALLS.values() if h.school == "ucla"):
         assert hall.url.startswith("https://dining.ucla.edu/")
         assert hall.kind in {"residential", "takeout"}

@@ -63,6 +63,131 @@ def _ucla() -> SchoolConfig:
     )
 
 
+def _ucsc() -> SchoolConfig:
+    portal = "https://nutrition.sa.ucsc.edu/"
+
+    def hall(slug: str, name: str, location_num: str) -> HallConfig:
+        return HallConfig(
+            slug,
+            name,
+            f"{portal}shortmenu.aspx?locationNum={location_num}&naFlag=1",
+            params={"location_num": location_num},
+        )
+
+    return SchoolConfig(
+        slug="ucsc",
+        name="University of California, Santa Cruz",
+        short_name="UCSC",
+        source="foodpro",
+        email_domains=("ucsc.edu",),
+        color="#003c6c",
+        params={"base_url": portal},
+        halls=(
+            hall("ucsc-cowell-stevenson", "Cowell/Stevenson", "05"),
+            hall("ucsc-crown-merrill", "Crown/Merrill", "20"),
+            hall("ucsc-porter-kresge", "Porter/Kresge", "25"),
+            hall("ucsc-carson-oakes", "Rachel Carson/Oakes", "30"),
+            hall("ucsc-nine-lewis", "College Nine/John R. Lewis", "40"),
+        ),
+    )
+
+
+def _ucr() -> SchoolConfig:
+    portal = "https://foodpro.ucr.edu/foodpro/"
+
+    def hall(slug: str, name: str, location_num: str) -> HallConfig:
+        return HallConfig(
+            slug,
+            name,
+            f"{portal}shortmenu.aspx?locationNum={location_num}&naFlag=1",
+            params={"location_num": location_num},
+        )
+
+    return SchoolConfig(
+        slug="ucr",
+        name="University of California, Riverside",
+        short_name="UCR",
+        source="foodpro",
+        email_domains=("ucr.edu",),
+        color="#2d6cc0",
+        params={"base_url": portal},
+        halls=(hall("ucr-lothian", "Lothian", "02"), hall("ucr-glasgow", "Glasgow", "03")),
+    )
+
+
+def _bon_appetit_hall(slug: str, name: str, cafe_url: str) -> HallConfig:
+    return HallConfig(slug, name, cafe_url, params={"cafe_url": cafe_url})
+
+
+# The Claremont Colleges let students eat at each other's dining halls.
+_CLAREMONT_HALLS = {
+    "cmc": _bon_appetit_hall(
+        "cmc-collins", "Collins (CMC)", "https://collins-cmc.cafebonappetit.com/cafe/collins/"
+    ),
+    "scripps": _bon_appetit_hall(
+        "scripps-malott",
+        "Malott Commons (Scripps)",
+        "https://scripps.cafebonappetit.com/cafe/malott-dining-commons/",
+    ),
+    "pitzer": _bon_appetit_hall(
+        "pitzer-mcconnell",
+        "McConnell (Pitzer)",
+        "https://pitzer.cafebonappetit.com/cafe/mcconnell-bistro/",
+    ),
+}
+
+
+def _claremont(slug: str, name: str, short_name: str, domain: str, color: str) -> SchoolConfig:
+    return SchoolConfig(
+        slug=slug,
+        name=name,
+        short_name=short_name,
+        source="bonappetit",
+        email_domains=(domain,),
+        color=color,
+        halls=(_CLAREMONT_HALLS[slug],),
+        shared_halls=tuple(h.slug for key, h in _CLAREMONT_HALLS.items() if key != slug),
+    )
+
+
+def _bon_appetit_schools() -> list[SchoolConfig]:
+    return [
+        _claremont("cmc", "Claremont McKenna College", "CMC", "cmc.edu", "#981a31"),
+        _claremont("scripps", "Scripps College", "Scripps", "scrippscollege.edu", "#34715b"),
+        _claremont("pitzer", "Pitzer College", "Pitzer", "pitzer.edu", "#f7941d"),
+        SchoolConfig(
+            slug="scu",
+            name="Santa Clara University",
+            short_name="Santa Clara",
+            source="bonappetit",
+            email_domains=("scu.edu",),
+            color="#862633",
+            halls=(
+                _bon_appetit_hall(
+                    "scu-marketplace",
+                    "The Marketplace",
+                    "https://scudining.cafebonappetit.com/cafe/marketplace-2/",
+                ),
+            ),
+        ),
+        SchoolConfig(
+            slug="pepperdine",
+            name="Pepperdine University",
+            short_name="Pepperdine",
+            source="bonappetit",
+            email_domains=("pepperdine.edu",),
+            color="#00205c",
+            halls=(
+                _bon_appetit_hall(
+                    "pepperdine-waves",
+                    "Waves Café",
+                    "https://dining.pepperdine.edu/cafe/waves-cafe/",
+                ),
+            ),
+        ),
+    ]
+
+
 def _build(schools: list[SchoolConfig]) -> tuple[dict[str, SchoolConfig], dict[str, HallConfig]]:
     by_slug: dict[str, SchoolConfig] = {}
     halls: dict[str, HallConfig] = {}
@@ -83,7 +208,7 @@ def _build(schools: list[SchoolConfig]) -> tuple[dict[str, SchoolConfig], dict[s
     return by_slug, halls
 
 
-SCHOOLS, HALLS = _build([_ucla()])
+SCHOOLS, HALLS = _build([_ucla(), _ucsc(), _ucr(), *_bon_appetit_schools()])
 DEFAULT_SCHOOL = "ucla"
 
 

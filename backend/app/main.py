@@ -92,7 +92,10 @@ def health() -> dict[str, str]:
 def list_halls(session: SessionDep):
     """Every supported hall (residential first), with the date of its latest saved menu."""
     order = {slug: i for i, slug in enumerate(HALLS)}
-    halls = sorted(session.scalars(select(DiningHall)), key=lambda h: order.get(h.slug, len(order)))
+    halls = sorted(
+        session.scalars(select(DiningHall)),
+        key=lambda h: (h.kind != "residential", order.get(h.slug, len(order))),
+    )
     latest = queries.latest_menu_dates(session)
     return [
         HallSummaryOut(
