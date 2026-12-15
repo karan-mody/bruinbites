@@ -5,12 +5,15 @@
 BruinBites reads the daily menus and nutrition facts from college dining sites, starting
 with UCLA and now covering 8 California schools. Pick your school (or verify your student
 email), and it recommends the top 3 combos you can build from different stations for each
-meal, plans a whole day of meals to hit your protein and calorie targets, and filters
-everything by your diet, allergens and ingredient dislikes.
+meal, plans a whole day of meals to hit your protein and calorie targets, filters
+everything by your diet, allergens and ingredient dislikes, and keeps a meal log with a
+calendar of your macros over time.
 
 ![Top combos view](docs/screenshot.png)
 
 ![Daily plan view](docs/screenshot-plan.png)
+
+![Tracker calendar](docs/screenshot-tracker.png)
 
 ![A verified Pitzer student's view](docs/screenshot-school.png)
 
@@ -44,6 +47,10 @@ everything by your diet, allergens and ingredient dislikes.
 - **Goal-based daily meal plan:** enter protein and calorie targets (carbs and fat
   optional) and get breakfast, lunch and dinner across halls, with servings, that land
   close to them. Restrict it to certain halls or meals if you like.
+- **Meal log and tracker:** log a combo or planned meal with one click (with the
+  servings you picked), or add your own foods. The Tracker tab shows a month calendar
+  colored by whether each day hit your goals, weekly and monthly averages, the day's log
+  with editable servings, and your current and longest streaks.
 - **Daily auto-updates:** a scheduled job scrapes every hall for today and tomorrow each
   morning and fetches nutrition for any new dishes.
 - **REST API** (FastAPI) with auto-generated docs at `/docs`.
@@ -103,6 +110,11 @@ everything by your diet, allergens and ingredient dislikes.
    re-sent after 60 seconds, and is stored only as an HMAC. A correct code returns a
    30-day session token, also stored hashed. Every API request is about one school:
    `?school=`, else the signed-in student's school, else UCLA.
+9. `app/tracking.py` powers the meal log. Each entry copies the dish's nutrition per
+   serving when it's logged, so history stays right even if a menu changes. A day is on
+   target when protein reaches 95% of the goal and calories stay under 110%; the
+   calendar endpoint returns daily totals, Monday-to-Sunday weekly averages, an overall
+   average and streaks.
 
 ### Database schema
 
@@ -112,9 +124,10 @@ everything by your diet, allergens and ingredient dislikes.
 | `menu_items`        | Each unique dish at a school: diet flags, allergens, ingredients, serving size, calories and macros, and where the protein value came from |
 | `menu_offerings`    | When/where a dish is served: hall, date, meal period, station  |
 | `protein_estimates` | Hand-entered keyword → grams of protein per serving            |
-| `students`          | Verified students: email and school                            |
+| `students`          | Verified students: email, school and daily goals               |
 | `verification_codes`| Hashed one-time codes with expiry and attempt count            |
 | `auth_sessions`     | Hashed session tokens with expiry                              |
+| `log_entries`       | What a student ate: day, meal, food, servings, nutrition per serving |
 
 ## Running locally
 
@@ -158,8 +171,8 @@ python -m app.cli estimates                          # re-apply protein_estimate
 ### Tests
 
 ```bash
-cd backend && pytest        # plug-in parsers, sign-in, preferences, ranking, planner, API
-cd frontend && npm test     # components, school picker and sign-in, portion math
+cd backend && pytest        # plug-in parsers, sign-in, tracker stats, ranking, planner, API
+cd frontend && npm test     # components, sign-in, logging and tracker, portion math
 ```
 
 ## API
@@ -176,6 +189,11 @@ cd frontend && npm test     # components, school picker and sign-in, portion mat
 | `POST /api/auth/verify`          | Trade the code for a token: `{"email", "code"}`      |
 | `GET /api/me`                    | The signed-in student (`Authorization: Bearer ...`)  |
 | `POST /api/auth/logout`          | End the session                                      |
+| `PUT /api/me/goals`              | Save daily protein/calorie (and carb/fat) goals      |
+| `GET /api/log?date=`             | A day's log with totals against goals                |
+| `POST /api/log`                  | Log one or more foods                                |
+| `PATCH /api/log/{id}`, `DELETE`  | Change servings or remove an entry                   |
+| `GET /api/log/calendar`          | Daily totals, weekly averages and streaks (`start`, `end`) |
 
 Shared query parameters:
 
@@ -216,7 +234,7 @@ Example: `/api/plan?protein=150&calories=2200&diet=vegan&avoid=soy`.
 - [x] Goal-based daily meal planner
 - [x] More schools: pluggable menu sources and school-email sign-up
 - [ ] UT Austin and the Ivy League (several use Nutrislice, which already has a plug-in)
-- [ ] Log what you actually ate and track progress over the week
+- [x] Meal log, tracker calendar, averages and streaks
 - [ ] Database migrations with Alembic (for now, delete `bruinbites.db` after schema changes)
 
 ## Notes
