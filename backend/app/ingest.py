@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models import DiningHall, MenuItem, MenuOffering, ProteinEstimate
 from app.protein import Estimate, load_estimates, match_estimate
-from app.scraper.halls import HallConfig
+from app.scraper.halls import HALLS, HallConfig
 from app.scraper.nutrition import NutritionFacts
 from app.scraper.parser import ParsedItem
 
@@ -50,10 +50,17 @@ def apply_estimates(session: Session) -> int:
 def get_or_create_hall(session: Session, config: HallConfig) -> DiningHall:
     hall = session.scalar(select(DiningHall).where(DiningHall.slug == config.slug))
     if hall is None:
-        hall = DiningHall(slug=config.slug, name=config.name, url=config.url)
+        hall = DiningHall(slug=config.slug)
         session.add(hall)
-        session.flush()
+    hall.name, hall.url, hall.kind = config.name, config.url, config.kind
+    session.flush()
     return hall
+
+
+def sync_halls(session: Session) -> None:
+    """Make sure every hall in the registry exists in the database."""
+    for config in HALLS.values():
+        get_or_create_hall(session, config)
 
 
 def _find_item(session: Session, parsed: ParsedItem) -> MenuItem | None:

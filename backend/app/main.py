@@ -12,14 +12,26 @@ from sqlalchemy.orm import Session
 from app import queries
 from app.combos import top_combos
 from app.config import CORS_ORIGINS
-from app.db import get_session, init_db
+from app.db import SessionLocal, get_session, init_db
+from app.ingest import sync_halls
 from app.models import DiningHall
-from app.schemas import ComboOut, CombosOut, DishOut, HallOut, MenuItemOut, MenuOut
+from app.schemas import (
+    ComboOut,
+    CombosOut,
+    DishOut,
+    HallOut,
+    HallSummaryOut,
+    MenuItemOut,
+    MenuOut,
+)
+from app.scraper.halls import HALLS
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    with SessionLocal.begin() as session:
+        sync_halls(session)
     yield
 
 
@@ -50,9 +62,18 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/api/halls", response_model=list[HallOut])
+@app.get("/api/halls", response_model=list[HallSummaryOut])
 def list_halls(session: SessionDep):
-    return session.scalars(select(DiningHall).order_by(DiningHall.name)).all()
+    """Every supported hall (residential first), with the date of its latest saved menu."""
+    order = {slug: i for i, slug in enumerate(HALLS)}
+    halls = sorted(session.scalars(select(DiningHall)), key=lambda h: order.get(h.slug, len(order)))
+    latest = queries.latest_menu_dates(session)
+    return [
+        HallSummaryOut(
+            slug=h.slug, name=h.name, url=h.url, kind=h.kind, latest_menu_date=latest.get(h.id)
+        )
+        for h in halls
+    ]
 
 
 @app.get("/api/halls/{slug}/dates", response_model=list[date])

@@ -2,13 +2,13 @@
 
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.combos import Dish
 from app.models import DiningHall, MenuOffering
 
-MEAL_ORDER = ["breakfast", "brunch", "lunch", "dinner", "late_night", "all_day"]
+MEAL_ORDER = ["breakfast", "brunch", "lunch", "lunch_dinner", "dinner", "late_night", "all_day"]
 
 
 def _meal_sort_key(meal: str) -> int:
@@ -17,6 +17,15 @@ def _meal_sort_key(meal: str) -> int:
 
 def get_hall(session: Session, slug: str) -> DiningHall | None:
     return session.scalar(select(DiningHall).where(DiningHall.slug == slug))
+
+
+def latest_menu_dates(session: Session) -> dict[int, date]:
+    rows = session.execute(
+        select(MenuOffering.hall_id, func.max(MenuOffering.served_on)).group_by(
+            MenuOffering.hall_id
+        )
+    )
+    return {hall_id: latest for hall_id, latest in rows}
 
 
 def menu_dates(session: Session, hall: DiningHall) -> list[date]:

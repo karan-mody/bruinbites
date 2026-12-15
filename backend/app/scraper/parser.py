@@ -25,6 +25,8 @@ MEAL_PERIODS = {
     "breakfast": "breakfast",
     "brunch": "brunch",
     "lunch": "lunch",
+    "lunch / dinner": "lunch_dinner",
+    "lunch/dinner": "lunch_dinner",
     "dinner": "dinner",
     "extended dinner": "late_night",
     "late night": "late_night",

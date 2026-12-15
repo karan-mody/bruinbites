@@ -25,6 +25,7 @@ from app.ingest import (
     save_menu,
     save_nutrition,
     sync_estimates,
+    sync_halls,
 )
 from app.models import MenuItem
 from app.scraper.fetch import fetch_nutrition, scrape_hall
@@ -47,6 +48,19 @@ def _save(hall_slug: str, served_on: date, items: list[ParsedItem]) -> None:
         count = save_menu(session, hall, served_on, items)
     vegetarian = sum(i.is_vegetarian for i in items)
     print(f"Saved {count} items ({vegetarian} vegetarian) for {hall.name} on {served_on}.")
+
+
+def scrape_one(slug: str, served_on: date) -> None:
+    hall = get_hall(slug)
+    try:
+        items = scrape_hall(hall, served_on)
+    except requests.RequestException as exc:
+        print(f"! {hall.name}: {exc}")
+        return
+    if not items:
+        print(f"{hall.name}: no menu items found (it may be closed that day).")
+        return
+    _save(slug, served_on, items)
 
 
 def fetch_missing_nutrition() -> None:
@@ -77,7 +91,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     scrape = sub.add_parser("scrape", help="Scrape a hall's menu from dining.ucla.edu")
-    scrape.add_argument("--hall", default="bruin-plate", choices=sorted(HALLS))
+    scrape.add_argument("--hall", default="bruin-plate", choices=["all", *sorted(HALLS)])
     scrape.add_argument("--date", type=date.fromisoformat, default=date.today())
     scrape.add_argument("--skip-nutrition", action="store_true", help="Skip nutrition pages")
 
@@ -96,12 +110,15 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     init_db()
 
+    with SessionLocal.begin() as session:
+        sync_halls(session)
+
     if args.command == "scrape":
-        items = scrape_hall(get_hall(args.hall), args.date)
-        if not items:
-            print("No menu items found (the hall may be closed that day).")
-            return
-        _save(args.hall, args.date, items)
+        slugs = list(HALLS) if args.hall == "all" else [args.hall]
+        for i, slug in enumerate(slugs):
+            scrape_one(slug, args.date)
+            if i < len(slugs) - 1:
+                time.sleep(REQUEST_DELAY_SECONDS)
         if not args.skip_nutrition:
             fetch_missing_nutrition()
     elif args.command == "nutrition":

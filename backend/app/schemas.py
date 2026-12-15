@@ -9,6 +9,11 @@ class HallOut(BaseModel):
     slug: str
     name: str
     url: str
+    kind: str
+
+
+class HallSummaryOut(HallOut):
+    latest_menu_date: date | None
 
 
 class MenuItemOut(BaseModel):

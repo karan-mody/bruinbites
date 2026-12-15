@@ -1,6 +1,6 @@
 import pytest
 
-from app.scraper.halls import get_hall
+from app.scraper.halls import HALLS, get_hall
 from app.scraper.parser import parse_menu
 
 
@@ -55,3 +55,26 @@ def test_empty_page_returns_no_items():
 def test_unknown_hall_raises():
     with pytest.raises(ValueError, match="Unknown dining hall"):
         get_hall("not-a-hall")
+
+
+def test_takeout_meal_periods():
+    html = """
+    <main>
+      <h2>All Day</h2>
+      <div class="meal-station"><h2>Bowls</h2>
+        <section class="recipe-card"><h3>Tofu Bowl</h3></section></div>
+      <h2>Lunch / Dinner</h2>
+      <div class="meal-station"><h2>Grill</h2>
+        <section class="recipe-card"><h3>Veggie Burger</h3></section></div>
+    </main>
+    """
+    assert [(i.name, i.meal_period) for i in parse_menu(html)] == [
+        ("Tofu Bowl", "all_day"),
+        ("Veggie Burger", "lunch_dinner"),
+    ]
+
+
+def test_every_hall_has_a_dining_ucla_url():
+    for hall in HALLS.values():
+        assert hall.url.startswith("https://dining.ucla.edu/")
+        assert hall.kind in {"residential", "takeout"}

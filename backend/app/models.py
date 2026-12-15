@@ -20,6 +20,7 @@ class DiningHall(Base):
     slug: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(128))
     url: Mapped[str] = mapped_column(String(256))
+    kind: Mapped[str] = mapped_column(String(16), default="residential")
 
     offerings: Mapped[list["MenuOffering"]] = relationship(back_populates="hall")
 

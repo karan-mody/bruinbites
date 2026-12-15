@@ -4,9 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db import get_session
-from app.ingest import save_menu, sync_estimates
+from app.ingest import save_menu, sync_estimates, sync_halls
 from app.main import app
-from app.scraper.halls import get_hall
+from app.scraper.halls import HALLS, get_hall
 from app.scraper.parser import parse_menu
 
 DAY = date(2027, 1, 6)
@@ -15,6 +15,7 @@ DAY = date(2027, 1, 6)
 @pytest.fixture
 def client(session, sample_html):
     sync_estimates(session)
+    sync_halls(session)
     save_menu(session, get_hall("bruin-plate"), DAY, parse_menu(sample_html))
     session.commit()
     app.dependency_overrides[get_session] = lambda: session
@@ -26,8 +27,24 @@ def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
-def test_lists_halls(client):
-    assert [h["slug"] for h in client.get("/api/halls").json()] == ["bruin-plate"]
+def test_lists_all_halls_residential_first(client):
+    halls = client.get("/api/halls").json()
+    assert len(halls) == len(HALLS)
+    assert halls[0]["slug"] == "bruin-plate"
+    kinds = [h["kind"] for h in halls]
+    assert kinds == sorted(kinds, key=lambda k: k != "residential")
+
+
+def test_hall_list_shows_which_halls_have_menus(client):
+    halls = {h["slug"]: h for h in client.get("/api/halls").json()}
+    assert halls["bruin-plate"]["latest_menu_date"] == DAY.isoformat()
+    assert halls["de-neve"]["latest_menu_date"] is None
+
+
+def test_hall_without_menus_is_404(client):
+    response = client.get("/api/halls/de-neve/combos")
+    assert response.status_code == 404
+    assert "No menus saved" in response.json()["detail"]
 
 
 def test_lists_menu_dates(client):
