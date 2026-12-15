@@ -21,18 +21,22 @@ class DiningHall(Base):
     name: Mapped[str] = mapped_column(String(128))
     url: Mapped[str] = mapped_column(String(256))
     kind: Mapped[str] = mapped_column(String(16), default="residential")
+    school_slug: Mapped[str] = mapped_column(String(64), index=True, default="ucla")
 
     offerings: Mapped[list["MenuOffering"]] = relationship(back_populates="hall")
 
 
 class MenuItem(Base):
-    """A dish. Identified by UCLA's recipe id when the menu links one, else by name."""
+    """A dish at one school. Identified by the menu system's dish id when it has one,
+    else by name."""
 
     __tablename__ = "menu_items"
+    __table_args__ = (UniqueConstraint("school_slug", "recipe_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    school_slug: Mapped[str] = mapped_column(String(64), index=True, default="ucla")
     name: Mapped[str] = mapped_column(String(256), index=True)
-    recipe_id: Mapped[str | None] = mapped_column(String(32), unique=True)
+    recipe_id: Mapped[str | None] = mapped_column(String(128))
     is_vegetarian: Mapped[bool] = mapped_column(default=False)
     is_vegan: Mapped[bool] = mapped_column(default=False)
     # Comma-separated dietary/allergen tags as shown on the menu, e.g. "Vegan,Contains Soy".

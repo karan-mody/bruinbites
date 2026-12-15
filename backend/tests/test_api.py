@@ -6,8 +6,8 @@ from fastapi.testclient import TestClient
 from app.db import get_session
 from app.ingest import save_menu, sync_estimates, sync_halls
 from app.main import app
-from app.scraper.halls import HALLS, get_hall
-from app.scraper.parser import parse_menu
+from app.schools import HALLS, get_hall
+from app.sources.ucla import parse_menu
 
 DAY = date(2027, 1, 6)
 
@@ -131,7 +131,7 @@ def test_combos_include_macros_and_serving_sizes(client, session):
 
     from app.ingest import save_nutrition
     from app.models import MenuItem
-    from app.scraper.nutrition import NutritionFacts
+    from app.sources.base import NutritionFacts
 
     values = {
         "Grilled Tempeh Skewers": (22.5, 310, 18.0, 16.4),

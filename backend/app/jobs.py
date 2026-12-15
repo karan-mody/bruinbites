@@ -16,15 +16,15 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.clock import campus_today
 from app.ingest import (
     items_missing_nutrition,
+    mark_nutrition_unavailable,
     save_menu,
     save_nutrition,
     sync_estimates,
     sync_halls,
 )
-from app.scraper.fetch import fetch_nutrition, scrape_hall
-from app.scraper.halls import HALLS, HallConfig, get_hall
-from app.scraper.nutrition import NutritionFacts
-from app.scraper.parser import ParsedItem
+from app.schools import HALLS, HallConfig, get_hall, get_school
+from app.sources import get_source
+from app.sources.base import NutritionFacts, ParsedItem
 
 log = logging.getLogger(__name__)
 
@@ -32,7 +32,18 @@ log = logging.getLogger(__name__)
 REQUEST_DELAY_SECONDS = 0.5
 
 Scraper = Callable[[HallConfig, date], list[ParsedItem]]
-NutritionFetcher = Callable[[str], NutritionFacts]
+NutritionFetcher = Callable[[str, str], NutritionFacts | None]  # (school slug, dish id)
+
+
+def scrape_hall(hall: HallConfig, on: date) -> list[ParsedItem]:
+    """Read a hall's menu with its school's menu source plug-in."""
+    school = get_school(hall.school)
+    return get_source(school.source).fetch_menu(school, hall, on)
+
+
+def fetch_nutrition(school_slug: str, recipe_id: str) -> NutritionFacts | None:
+    school = get_school(school_slug)
+    return get_source(school.source).fetch_nutrition(school, recipe_id)
 
 
 @dataclass
@@ -102,8 +113,12 @@ def fetch_missing_nutrition(
         log.info("Fetching nutrition for %d dishes", len(pending))
         for i, item in enumerate(pending):
             try:
-                save_nutrition(session, item, fetcher(item.recipe_id))
-                fetched += 1
+                facts = fetcher(item.school_slug, item.recipe_id)
+                if facts is None:
+                    mark_nutrition_unavailable(item)
+                else:
+                    save_nutrition(session, item, facts)
+                    fetched += 1
             except requests.RequestException as exc:
                 failed += 1
                 log.warning("Nutrition for %s failed: %s", item.name, exc)
@@ -120,16 +135,19 @@ def run_daily(
     fetcher: NutritionFetcher = fetch_nutrition,
     delay: float = REQUEST_DELAY_SECONDS,
     today: date | None = None,
+    schools: list[str] | None = None,
 ) -> DailyReport:
-    """Scrape every hall for today and the next `days_ahead` days, then fill in nutrition."""
+    """Scrape every hall (optionally only some schools') for today and the next
+    `days_ahead` days, then fill in nutrition."""
     start = today or campus_today()
     with session_factory.begin() as session:
         sync_halls(session)
 
+    slugs = [slug for slug, hall in HALLS.items() if not schools or hall.school in schools]
     report = DailyReport()
     for offset in range(days_ahead + 1):
         report.halls += scrape_halls(
-            session_factory, list(HALLS), start + timedelta(days=offset), scraper, delay
+            session_factory, slugs, start + timedelta(days=offset), scraper, delay
         )
     if with_nutrition and not report.all_failed:
         report.nutrition_fetched, report.nutrition_failed = fetch_missing_nutrition(

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from app.scraper.nutrition import parse_nutrition
+from app.sources.ucla import parse_nutrition
 
 FIXTURE = Path(__file__).parent / "fixtures" / "nutrition_tofu_bowl.html"
 

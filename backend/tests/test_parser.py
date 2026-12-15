@@ -1,7 +1,7 @@
 import pytest
 
-from app.scraper.halls import HALLS, get_hall
-from app.scraper.parser import parse_menu
+from app.schools import HALLS, get_hall
+from app.sources.ucla import parse_menu
 
 
 def test_parses_all_meals_and_items(sample_html):

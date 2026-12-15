@@ -4,9 +4,9 @@ from sqlalchemy import func, select
 
 from app.ingest import items_missing_nutrition, save_menu, save_nutrition, sync_estimates
 from app.models import MenuItem, MenuOffering
-from app.scraper.halls import get_hall
-from app.scraper.nutrition import NutritionFacts
-from app.scraper.parser import parse_menu
+from app.schools import get_hall
+from app.sources.base import NutritionFacts
+from app.sources.ucla import parse_menu
 
 DAY = date(2027, 1, 6)
 

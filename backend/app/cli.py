@@ -28,9 +28,9 @@ from app.jobs import (
     scrape_halls,
 )
 from app.models import MenuItem
-from app.scraper.halls import HALLS
-from app.scraper.nutrition import NutritionFacts
-from app.scraper.parser import ParsedItem, parse_menu
+from app.schools import HALLS, SCHOOLS
+from app.sources.base import NutritionFacts, ParsedItem
+from app.sources.ucla import parse_menu
 
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 SAMPLE_PAGES = {
@@ -77,6 +77,7 @@ def main(argv: list[str] | None = None) -> None:
     daily = sub.add_parser("daily", help="Scheduled job: every hall, today and upcoming days")
     daily.add_argument("--days-ahead", type=int, default=1)
     daily.add_argument("--skip-nutrition", action="store_true")
+    daily.add_argument("--school", action="append", choices=sorted(SCHOOLS), help="Repeatable")
 
     load_html = sub.add_parser("load-html", help="Import a saved hall page")
     load_html.add_argument("path", type=Path)
@@ -105,7 +106,10 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Nutrition: {fetched} fetched, {failed} failed.")
     elif args.command == "daily":
         report = run_daily(
-            SessionLocal, days_ahead=args.days_ahead, with_nutrition=not args.skip_nutrition
+            SessionLocal,
+            days_ahead=args.days_ahead,
+            with_nutrition=not args.skip_nutrition,
+            schools=args.school,
         )
         _print_results(report.halls)
         print(

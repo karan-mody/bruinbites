@@ -7,9 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.models import DiningHall, MenuItem, MenuOffering, ProteinEstimate
 from app.protein import Estimate, load_estimates, match_estimate
-from app.scraper.halls import HALLS, HallConfig
-from app.scraper.nutrition import NutritionFacts
-from app.scraper.parser import ParsedItem
+from app.schools import HALLS, HallConfig
+from app.sources.base import NutritionFacts, ParsedItem
 
 
 def sync_estimates(session: Session, estimates: list[Estimate] | None = None) -> int:
@@ -53,6 +52,7 @@ def get_or_create_hall(session: Session, config: HallConfig) -> DiningHall:
         hall = DiningHall(slug=config.slug)
         session.add(hall)
     hall.name, hall.url, hall.kind = config.name, config.url, config.kind
+    hall.school_slug = config.school
     session.flush()
     return hall
 
@@ -63,21 +63,22 @@ def sync_halls(session: Session) -> None:
         get_or_create_hall(session, config)
 
 
-def _find_item(session: Session, parsed: ParsedItem) -> MenuItem | None:
+def _find_item(session: Session, school: str, parsed: ParsedItem) -> MenuItem | None:
+    at_school = select(MenuItem).where(MenuItem.school_slug == school)
     if parsed.recipe_id:
-        item = session.scalar(select(MenuItem).where(MenuItem.recipe_id == parsed.recipe_id))
+        item = session.scalar(at_school.where(MenuItem.recipe_id == parsed.recipe_id))
         if item:
             return item
     # Fall back to a dish with the same name that has no recipe id yet.
     return session.scalar(
-        select(MenuItem).where(MenuItem.name == parsed.name, MenuItem.recipe_id.is_(None))
+        at_school.where(MenuItem.name == parsed.name, MenuItem.recipe_id.is_(None))
     )
 
 
-def _get_or_create_item(session: Session, parsed: ParsedItem) -> MenuItem:
-    item = _find_item(session, parsed)
+def _get_or_create_item(session: Session, school: str, parsed: ParsedItem) -> MenuItem:
+    item = _find_item(session, school, parsed)
     if item is None:
-        item = MenuItem(name=parsed.name)
+        item = MenuItem(name=parsed.name, school_slug=school)
         session.add(item)
     # Menu tags are the source of truth for diet info, so refresh them on every scrape.
     item.name = parsed.name
@@ -108,7 +109,9 @@ def save_menu(
         if key in seen:
             continue
         seen.add(key)
-        item = _get_or_create_item(session, parsed)
+        item = _get_or_create_item(session, config.school, parsed)
+        if parsed.nutrition is not None:
+            save_nutrition(session, item, parsed.nutrition)
         session.add(
             MenuOffering(
                 hall=hall,
@@ -123,15 +126,19 @@ def save_menu(
     return len(seen)
 
 
-def items_missing_nutrition(session: Session) -> list[MenuItem]:
-    """Dishes that link a nutrition page we have not fetched yet."""
-    return list(
-        session.scalars(
-            select(MenuItem).where(
-                MenuItem.recipe_id.is_not(None), MenuItem.nutrition_fetched_at.is_(None)
-            )
-        )
+def items_missing_nutrition(session: Session, school: str | None = None) -> list[MenuItem]:
+    """Dishes with a nutrition page we have not fetched yet."""
+    query = select(MenuItem).where(
+        MenuItem.recipe_id.is_not(None), MenuItem.nutrition_fetched_at.is_(None)
     )
+    if school:
+        query = query.where(MenuItem.school_slug == school)
+    return list(session.scalars(query))
+
+
+def mark_nutrition_unavailable(item: MenuItem) -> None:
+    """Record that a dish has no nutrition page, so it isn't requested again."""
+    item.nutrition_fetched_at = datetime.now(UTC).replace(tzinfo=None)
 
 
 def save_nutrition(session: Session, item: MenuItem, facts: NutritionFacts) -> None:

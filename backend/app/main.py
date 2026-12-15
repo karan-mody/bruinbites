@@ -32,7 +32,7 @@ from app.schemas import (
     PlanTotalsOut,
     TargetsOut,
 )
-from app.scraper.halls import HALLS
+from app.schools import HALLS
 
 
 @asynccontextmanager

@@ -7,9 +7,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app.jobs import run_daily
 from app.models import MenuItem, MenuOffering
-from app.scraper.halls import HALLS
-from app.scraper.nutrition import NutritionFacts
-from app.scraper.parser import parse_menu
+from app.schools import HALLS
+from app.sources.base import NutritionFacts
+from app.sources.ucla import parse_menu
 
 TODAY = date(2027, 1, 6)
 
@@ -30,7 +30,7 @@ def fake_scraper(sample_html, failing=()):
     return scrape
 
 
-def fake_fetcher(recipe_id):
+def fake_fetcher(school, recipe_id):
     return NutritionFacts(serving_size="1 cup", calories=200, protein_g=10)
 
 
@@ -54,9 +54,9 @@ def test_scrapes_every_hall_for_today_and_tomorrow(session_factory, sample_html)
 def test_fetches_nutrition_once_per_dish(session_factory, sample_html):
     fetched = []
 
-    def fetcher(recipe_id):
-        fetched.append(recipe_id)
-        return fake_fetcher(recipe_id)
+    def fetcher(school, recipe_id):
+        fetched.append((school, recipe_id))
+        return fake_fetcher(school, recipe_id)
 
     kwargs = dict(scraper=fake_scraper(sample_html), fetcher=fetcher, delay=0, today=TODAY)
     report = run_daily(session_factory, **kwargs)
