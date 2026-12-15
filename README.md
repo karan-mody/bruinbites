@@ -12,6 +12,8 @@ calendar of your macros over time.
 
 ![Top combos view](docs/screenshot.png)
 
+![Dark mode](docs/screenshot-dark.png)
+
 ![Daily plan view](docs/screenshot-plan.png)
 
 ![Tracker calendar](docs/screenshot-tracker.png)
@@ -58,6 +60,19 @@ calendar of your macros over time.
   morning and fetches nutrition for any new dishes.
 - **REST API** (FastAPI) with auto-generated docs at `/docs`.
 
+## Design
+
+A minimal, calm interface: neutral surfaces, one accent color (the student's school
+color), Inter for type, and generous spacing. It follows the system's light or dark mode.
+
+Motion is small and purposeful: pages fade up when you switch tabs, cards and calendar
+days arrive one after another, macro and goal bars fill in, protein and calorie totals
+count up (and glide when you change servings), and a pill slides under the active tab.
+Loading menus show shimmering placeholders. Everything animated switches off when the
+system asks for reduced motion, and the tests run with motion off.
+
+![Before and after the redesign](docs/redesign-before-after.png)
+
 ## Tech stack
 
 | Layer    | Tech                                              |
@@ -65,7 +80,7 @@ calendar of your macros over time.
 | Scrapers | Python, Requests, BeautifulSoup (one plug-in per menu system) |
 | Backend  | FastAPI, SQLAlchemy 2.0, Pydantic                 |
 | Database | SQLite (local), any SQLAlchemy URL such as Postgres in production |
-| Frontend | React 19, TypeScript, Vite                        |
+| Frontend | React 19, TypeScript, Vite, plain CSS (custom properties, light/dark) |
 | Testing  | pytest, Vitest, React Testing Library             |
 | Auth     | Email codes (HMAC-hashed), session tokens, Resend for email |
 | CI       | GitHub Actions (lint, tests, type check, build)   |
