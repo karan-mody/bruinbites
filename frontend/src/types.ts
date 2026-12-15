@@ -5,13 +5,14 @@ export interface Hall {
   name: string;
   url: string;
   kind: "residential" | "takeout";
+  school: string; // slug of the school that runs the hall
 }
 
 export interface HallSummary extends Hall {
   latest_menu_date: string | null;
 }
 
-/** Nutrition for one serving. null when UCLA doesn't list a value. */
+/** Nutrition for one serving. null when the dining hall doesn't list a value. */
 export interface Nutrition {
   serving_size: string | null;
   calories: number | null;
@@ -106,4 +107,30 @@ export interface PlanResponse {
   meals: PlannedMeal[];
   missing_meals: string[];
   totals: PlanTotals;
+}
+
+export interface School {
+  slug: string;
+  name: string;
+  short_name: string;
+  email_domains: string[];
+  color: string;
+  menu_system: string;
+  hall_count: number;
+}
+
+export interface Student {
+  email: string;
+  school: School;
+}
+
+export interface SignedIn {
+  token: string;
+  student: Student;
+}
+
+export interface SignInStarted {
+  email: string;
+  school: string;
+  expires_in_seconds: number;
 }

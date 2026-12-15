@@ -8,7 +8,6 @@ import { formatDate, mealLabel } from "../format";
 import type { Preferences } from "../preferences";
 import type { CombosResponse, HallSummary, MenuResponse } from "../types";
 
-const DEFAULT_HALL = "bruin-plate";
 const HALL_KEY = "bruinbites.hall";
 
 type Status = "loading" | "ready" | "error";
@@ -20,7 +19,11 @@ interface Props {
 
 /** Top combos for one hall and one meal, plus every matching dish. */
 export function CombosView({ halls, prefs }: Props) {
-  const [hall, setHall] = useState(() => localStorage.getItem(HALL_KEY) ?? DEFAULT_HALL);
+  const [savedHall, setHall] = useState(() => localStorage.getItem(HALL_KEY));
+  // The remembered hall if it belongs to this school, else its first hall with a menu.
+  const hall =
+    halls.find((h) => h.slug === savedHall)?.slug ??
+    (halls.find((h) => h.latest_menu_date) ?? halls[0])?.slug;
   const [dates, setDates] = useState<string[]>([]);
   const [date, setDate] = useState<string>();
   const [meal, setMeal] = useState<string>();
@@ -30,10 +33,13 @@ export function CombosView({ halls, prefs }: Props) {
   const [error, setError] = useState<string>();
 
   useEffect(() => {
-    api.dates(hall).then(setDates).catch(() => setDates([]));
+    setDate(undefined);
+    setMeal(undefined);
+    if (hall) api.dates(hall).then(setDates).catch(() => setDates([]));
   }, [hall]);
 
   useEffect(() => {
+    if (!hall) return;
     let cancelled = false;
     setStatus("loading");
     Promise.all([api.combos(hall, prefs, date, meal), api.menu(hall, prefs, date)])
@@ -67,7 +73,7 @@ export function CombosView({ halls, prefs }: Props) {
   return (
     <>
       <section className="controls" aria-label="Menu filters">
-        {halls.length > 0 && <HallPicker halls={halls} selected={hall} onSelect={selectHall} />}
+        {hall && <HallPicker halls={halls} selected={hall} onSelect={selectHall} />}
         {dates.length > 0 && (
           <label className="field">
             <span>Day</span>
@@ -123,7 +129,7 @@ export function CombosView({ halls, prefs }: Props) {
             )}
             <p className="fine-print">
               Each combo is one dish from up to three different stations. Nutrition is per
-              UCLA's listed serving; use − and + to adjust portions. Values marked "est." are
+              the hall's listed serving; use − and + to adjust portions. Values marked "est." are
               hand-entered estimates for dishes without a nutrition page.
             </p>
           </section>

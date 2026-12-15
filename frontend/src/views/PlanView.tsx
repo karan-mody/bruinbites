@@ -10,23 +10,29 @@ import type { HallSummary, PlanResponse } from "../types";
 interface Props {
   halls: HallSummary[];
   prefs: Preferences;
+  school: string;
 }
 
 const numberOrNull = (value: string) => (value ? Number(value) : null);
 
 /** Enter daily targets and get a breakfast/lunch/dinner plan across halls. */
-export function PlanView({ halls, prefs }: Props) {
+export function PlanView({ halls, prefs, school }: Props) {
   const [targets, setTargets] = useState<Targets>(() => loadTargets());
   const [draft, setDraft] = useState<Targets>(targets);
   const [plan, setPlan] = useState<PlanResponse>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
 
+  // Saved hall choices from another school don't apply here.
+  const hallKey = halls.map((h) => h.slug).join(",");
   useEffect(() => {
+    if (!hallKey) return;
+    const own = new Set(hallKey.split(","));
+    const scoped = { ...targets, halls: targets.halls.filter((h) => own.has(h)) };
     let cancelled = false;
     setLoading(true);
     api
-      .plan(targets, prefs)
+      .plan(scoped, prefs, school)
       .then((response) => {
         if (cancelled) return;
         setPlan(response);
@@ -37,7 +43,7 @@ export function PlanView({ halls, prefs }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [targets, prefs]);
+  }, [targets, prefs, school, hallKey]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -187,7 +193,7 @@ export function PlanView({ halls, prefs }: Props) {
             ))}
           </div>
           <p className="fine-print">
-            Servings are multiples of UCLA's listed serving size (2× = two servings). The plan
+            Servings are multiples of the hall's listed serving size (2× = two servings). The plan
             only uses dishes with published nutrition, and never repeats a dish.
           </p>
         </section>

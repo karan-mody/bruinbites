@@ -717,3 +717,87 @@ h2 small {
   font-size: 0.8rem;
   color: var(--muted);
 }
+
+/* School picker and email verification */
+.account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 14px;
+  font-size: 0.92rem;
+}
+
+.field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.field--inline select {
+  min-width: 0;
+  max-width: 320px;
+}
+
+.account__form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account__form input {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 220px;
+}
+
+.account__form input[inputmode="numeric"] {
+  min-width: 0;
+  width: 110px;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.account__form .primary-button {
+  padding: 8px 16px;
+}
+
+.account__hint {
+  color: var(--muted);
+}
+
+.account__verified {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.account__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #b3261e;
+  font-weight: 600;
+}
+
+.button-secondary {
+  font: inherit;
+  font-weight: 600;
+  background: var(--card);
+  color: var(--blue);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+
+.link-button {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--blue);
+  text-decoration: underline;
+  cursor: pointer;
+}

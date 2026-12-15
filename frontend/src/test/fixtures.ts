@@ -6,6 +6,7 @@ import type {
   MenuItem,
   MenuResponse,
   PlanResponse,
+  School,
 } from "../types";
 
 export const hall: HallSummary = {
@@ -13,6 +14,7 @@ export const hall: HallSummary = {
   name: "Bruin Plate",
   url: "https://dining.ucla.edu/bruin-plate/",
   kind: "residential",
+  school: "ucla",
   latest_menu_date: "2027-01-06",
 };
 
@@ -21,6 +23,7 @@ export const deNeve: HallSummary = {
   name: "De Neve",
   url: "https://dining.ucla.edu/de-neve-dining/",
   kind: "residential",
+  school: "ucla",
   latest_menu_date: null,
 };
 
@@ -132,4 +135,33 @@ export const plan: PlanResponse = {
       totals: { calories: 795, protein_g: 51.5, carbs_g: 41, fat_g: 47, fiber_g: 13 },
     },
   ],
+};
+
+export const school: School = {
+  slug: "ucla",
+  name: "University of California, Los Angeles",
+  short_name: "UCLA",
+  email_domains: ["ucla.edu", "g.ucla.edu"],
+  color: "#2774ae",
+  menu_system: "ucla",
+  hall_count: 11,
+};
+
+export const scripps: School = {
+  slug: "scripps",
+  name: "Scripps College",
+  short_name: "Scripps",
+  email_domains: ["scrippscollege.edu"],
+  color: "#34715b",
+  menu_system: "bonappetit",
+  hall_count: 3,
+};
+
+export const scrippsHall: HallSummary = {
+  slug: "scripps-malott",
+  name: "Malott Commons (Scripps)",
+  url: "https://scripps.cafebonappetit.com/cafe/malott-dining-commons/",
+  kind: "residential",
+  school: "scripps",
+  latest_menu_date: "2027-01-06",
 };

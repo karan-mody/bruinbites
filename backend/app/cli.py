@@ -29,6 +29,7 @@ from app.jobs import (
 )
 from app.models import MenuItem
 from app.schools import HALLS, SCHOOLS
+from app.sources import bonappetit
 from app.sources.base import NutritionFacts, ParsedItem
 from app.sources.ucla import parse_menu
 
@@ -38,6 +39,8 @@ SAMPLE_PAGES = {
     "de-neve": FIXTURES / "de_neve_sample.html",
 }
 SAMPLE_NUTRITION = FIXTURES / "sample_nutrition.json"
+# A Claremont café page (Bon Appétit), so switching to CMC, Scripps or Pitzer shows a menu.
+SAMPLE_CLAREMONT = ("cmc-collins", FIXTURES / "sources" / "bonappetit_day.html")
 
 
 def _save(hall_slug: str, served_on: date, items: list[ParsedItem]) -> None:
@@ -55,6 +58,8 @@ def _print_results(results: list[HallResult]) -> None:
 def load_sample(served_on: date) -> None:
     for slug, page in SAMPLE_PAGES.items():
         _save(slug, served_on, parse_menu(page.read_text()))
+    claremont_slug, claremont_page = SAMPLE_CLAREMONT
+    _save(claremont_slug, served_on, bonappetit.parse_day(claremont_page.read_text()))
     demo = json.loads(SAMPLE_NUTRITION.read_text())["items"]
     with SessionLocal.begin() as session:
         for name, values in demo.items():

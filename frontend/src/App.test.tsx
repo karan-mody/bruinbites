@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "./App";
-import { combos, deNeve, hall, menu, plan } from "./test/fixtures";
+import { combos, deNeve, hall, menu, plan, school, scripps, scrippsHall } from "./test/fixtures";
 
 function mockApi(overrides: Record<string, unknown> = {}) {
   const routes: Record<string, unknown> = {
+    "/api/schools": [school, scripps],
     "/api/halls": [hall, deNeve],
     "/api/halls/bruin-plate/dates": ["2027-01-06"],
     "/api/halls/bruin-plate/combos": combos,
@@ -121,4 +122,62 @@ test("submitting new targets requests a new plan and saves them", async () => {
     expect(url).toContain("meals=breakfast%2Clunch");
   });
   expect(JSON.parse(localStorage.getItem("bruinbites.targets")!)).toMatchObject({ protein: 180 });
+});
+
+test("switching school loads that school's halls", async () => {
+  mockApi();
+  render(<App />);
+  await screen.findByRole("article", { name: "Combo 1" });
+  expect(screen.getByText(/at UCLA dining halls/)).toBeInTheDocument();
+
+  mockApi({ "/api/halls": [scrippsHall], "/api/halls/scripps-malott/combos": combos });
+  fireEvent.change(screen.getByRole("combobox", { name: "School" }), {
+    target: { value: "scripps" },
+  });
+  await waitFor(() => expect(lastUrl("/api/halls/scripps-malott/combos")).not.toBe(""));
+  expect(lastUrl("/api/halls?")).toContain("school=scripps");
+  expect(screen.getByText(/at Scripps dining halls/)).toBeInTheDocument();
+  expect(localStorage.getItem("bruinbites.school")).toBe("scripps");
+});
+
+test("verifies a school email with a code", async () => {
+  mockApi({
+    "/api/auth/start": { email: "joe@ucla.edu", school: "ucla", expires_in_seconds: 600 },
+    "/api/auth/verify": { token: "tok123", student: { email: "joe@ucla.edu", school } },
+  });
+  render(<App />);
+  await screen.findByRole("article", { name: "Combo 1" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Verify student email" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "School email" }), {
+    target: { value: "joe@ucla.edu" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+
+  const codeBox = await screen.findByRole("textbox", { name: "6-digit code" });
+  const [, startInit] = vi.mocked(fetch).mock.calls.find(([url]) =>
+    String(url).startsWith("/api/auth/start"),
+  )!;
+  expect(startInit?.method).toBe("POST");
+  expect(JSON.parse(String(startInit?.body))).toEqual({ email: "joe@ucla.edu", school: "ucla" });
+
+  fireEvent.change(codeBox, { target: { value: "12a3456" } });
+  expect(codeBox).toHaveValue("123456");
+  fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+
+  expect(await screen.findByText(/Verified UCLA student/)).toBeInTheDocument();
+  expect(localStorage.getItem("bruinbites.token")).toBe("tok123");
+  expect(screen.queryByRole("combobox", { name: "School" })).not.toBeInTheDocument();
+});
+
+test("shows why a sign-in was refused", async () => {
+  mockApi({ "/api/auth/start": new Error("Use your UCLA email (@ucla.edu or @g.ucla.edu).") });
+  render(<App />);
+  await screen.findByRole("article", { name: "Combo 1" });
+  fireEvent.click(screen.getByRole("button", { name: "Verify student email" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "School email" }), {
+    target: { value: "joe@gmail.com" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Use your UCLA email");
 });
