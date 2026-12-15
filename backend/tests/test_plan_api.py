@@ -71,12 +71,20 @@ def test_totals_match_the_meals(client):
     assert body["totals"]["protein_g"] >= 100
 
 
-def test_uses_the_best_hall_for_each_meal(client):
-    # A high protein target on a calorie budget needs the leanest lunch, at De Neve.
+def test_mixes_halls_to_reach_a_high_protein_target(client):
+    # De Neve's seitan bowl is the leanest protein source, so a demanding target uses it.
     body = plan(client, protein=170, calories=2000).json()
+    print(
+        [
+            (m["meal"], m["hall"]["slug"], [(d["name"], d["servings"]) for d in m["dishes"]])
+            for m in body["meals"]
+        ],
+        body["totals"],
+    )
     lunch = next(m for m in body["meals"] if m["meal"] == "lunch")
     assert lunch["hall"]["slug"] == "de-neve"
-    assert lunch["dishes"][0]["name"] == "Seitan Power Bowl"
+    assert "Seitan Power Bowl" in {d["name"] for d in lunch["dishes"]}
+    assert {m["hall"]["slug"] for m in body["meals"]} == {"bruin-plate", "de-neve"}
 
 
 def test_halls_filter(client):

@@ -4,7 +4,7 @@ import time
 import pytest
 
 from app.combos import Dish
-from app.planner import HallMenu, Targets, Totals, penalty, plan_day
+from app.planner import HallMenu, Targets, Totals, day_penalty, plan_day
 
 
 def d(name, station, protein, calories, carbs=20.0, fat=10.0):
@@ -72,14 +72,35 @@ def test_never_repeats_a_dish():
     assert len(names) == len(set(names))
 
 
-def test_portion_tuning_closes_the_protein_gap():
-    untuned = plan_day(MENUS, Targets(protein_g=150, calories=2400), tune_portions=False)
-    tuned = plan_day(MENUS, Targets(protein_g=150, calories=2400))
+def _day_penalty(plan, targets):
+    return day_penalty([(m.meal, Totals.of(m.portions)) for m in plan.meals], targets)
+
+
+def test_portion_tuning_improves_the_plan():
     targets = Targets(protein_g=150, calories=2400)
-    assert penalty(tuned.totals, targets) < penalty(untuned.totals, targets)
-    assert tuned.totals.protein_g > untuned.totals.protein_g
+    untuned = plan_day(MENUS, targets, tune_portions=False)
+    tuned = plan_day(MENUS, targets)
+    assert _day_penalty(tuned, targets) <= _day_penalty(untuned, targets)
+    assert abs(tuned.totals.protein_g - 150) <= 5
+    assert abs(tuned.totals.calories - 2400) <= 2400 * 0.05
     servings = [s for m in tuned.meals for _, s in m.portions]
     assert all(0.5 <= s <= 2 and (s * 2).is_integer() for s in servings)
+
+
+def test_extra_servings_of_a_lean_dish_beat_low_protein_sides():
+    hall = HallMenu(
+        "x",
+        "X",
+        (d("Seitan Bowl", "A", 38, 420), d("Fries", "B", 3, 380), d("Cookie", "C", 2, 300)),
+    )
+    plan = plan_day({"lunch": [hall]}, Targets(75, 850), meals=["lunch"])
+    assert plan.meals[0].portions == [(hall.dishes[0], 2.0)]
+
+
+def test_balances_calories_across_meals():
+    plan = plan_day(MENUS, Targets(protein_g=120, calories=2100))
+    calories = [m.totals.calories for m in plan.meals]
+    assert max(calories) < 2.5 * min(calories)
 
 
 def test_meal_with_nothing_served_is_reported():

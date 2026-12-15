@@ -3,17 +3,20 @@
 How it works:
 
 1. **Candidates per meal.** For each meal (breakfast, lunch, dinner) and each hall serving
-   it, build plates of 1 to 3 dishes from different stations. Keep the most promising
+   it, build plates of 1 to 3 dishes from different stations, trying 1x, 1.5x and 2x of
+   the plate's main dish. Keep the most promising
    plates per meal: the best fits for that meal's share of the day's targets, plus the
    leanest (most protein per calorie).
 2. **Pick the day.** Try every combination of one plate per meal (a few tens of thousands
    at most) and keep the one with the lowest penalty against the targets. The same dish
    is never used twice in a day.
-3. **Tune portions.** Starting from one serving of everything, repeatedly apply the
+3. **Tune portions.** Starting from the chosen plates, repeatedly apply the
    single half-serving change (up or down, between 0.5x and 2x) that lowers the penalty
    most, until no change helps.
 
-The penalty weighs falling short on protein most heavily, then going over on calories.
+The penalty weighs falling short on protein most heavily, then going over on calories,
+plus a small term that keeps meals reasonably balanced (so lunch isn't 1,200 calories
+while dinner is 500).
 Only dishes with known calories are used, since a plan has to add up.
 """
 
@@ -123,14 +126,46 @@ def penalty(totals: Totals, targets: Targets) -> float:
     return score
 
 
+BALANCE_WEIGHT = 0.5
+
+
+def day_penalty(meal_totals: list[tuple[str, Totals]], targets: Targets) -> float:
+    """Penalty for a whole day: closeness to targets plus how balanced the meals are."""
+    day = Totals()
+    for _, t in meal_totals:
+        day.calories += t.calories
+        day.protein_g += t.protein_g
+        day.carbs_g += t.carbs_g
+        day.fat_g += t.fat_g
+    shares = {meal: MEAL_SHARE.get(meal, 1 / len(meal_totals)) for meal, _ in meal_totals}
+    total_share = sum(shares.values())
+    imbalance = sum(
+        abs(
+            t.calories / targets.calories
+            - shares[meal] / total_share * day.calories / targets.calories
+        )
+        for meal, t in meal_totals
+    )
+    return penalty(day, targets) + BALANCE_WEIGHT * imbalance
+
+
 @dataclass(frozen=True)
 class _Plate:
     hall: HallMenu
-    dishes: tuple[Dish, ...]
+    portions: tuple[tuple[Dish, float], ...]
+
+    @property
+    def dishes(self) -> tuple[Dish, ...]:
+        return tuple(d for d, _ in self.portions)
 
     @property
     def totals(self) -> Totals:
-        return Totals.of((d, 1.0) for d in self.dishes)
+        return Totals.of(self.portions)
+
+
+# Extra servings tried for a plate's main (highest-protein) dish while choosing plates, so
+# that "two servings of the seitan bowl" can compete with three different dishes.
+MAIN_DISH_SERVINGS = (1.0, 1.5, 2.0)
 
 
 def _plates_for(hall: HallMenu) -> list[_Plate]:
@@ -138,8 +173,11 @@ def _plates_for(hall: HallMenu) -> list[_Plate]:
     plates = []
     for size in range(1, MAX_DISHES_PER_PLATE + 1):
         for group in combinations(usable, size):
-            if len({d.station for d in group}) == size:
-                plates.append(_Plate(hall, group))
+            if len({d.station for d in group}) != size:
+                continue
+            main, *sides = sorted(group, key=lambda d: -d.protein_g)
+            for servings in MAIN_DISH_SERVINGS:
+                plates.append(_Plate(hall, ((main, servings), *((d, 1.0) for d in sides))))
     return plates
 
 
@@ -162,7 +200,7 @@ def _tune_portions(meals: list[PlannedMeal], targets: Targets) -> None:
     """Greedy local search over half-serving changes, applied in place."""
 
     def current_penalty() -> float:
-        return penalty(Totals.of(p for m in meals for p in m.portions), targets)
+        return day_penalty([(m.meal, Totals.of(m.portions)) for m in meals], targets)
 
     best = current_penalty()
     while True:
@@ -205,13 +243,16 @@ def plan_day(
             plan.missing_meals.append(meal)
 
     planned = [m for m in meals if m in shortlists]
+    plate_totals = {id(p): p.totals for m in planned for p in shortlists[m]}
     best_choice, best_score = None, float("inf")
     for choice in product(*(shortlists[m] for m in planned)):
         names = [d.name for plate in choice for d in plate.dishes]
         if len(names) != len(set(names)):
             continue  # don't eat the same dish twice in one day
-        totals = Totals.of((d, 1.0) for plate in choice for d in plate.dishes)
-        score = penalty(totals, targets)
+        score = day_penalty(
+            [(meal, plate_totals[id(plate)]) for meal, plate in zip(planned, choice, strict=True)],
+            targets,
+        )
         if score < best_score:
             best_choice, best_score = choice, score
 
@@ -220,9 +261,7 @@ def plan_day(
         return plan
 
     plan.meals = [
-        PlannedMeal(
-            meal, plate.hall.hall_slug, plate.hall.hall_name, [(d, 1.0) for d in plate.dishes]
-        )
+        PlannedMeal(meal, plate.hall.hall_slug, plate.hall.hall_name, list(plate.portions))
         for meal, plate in zip(planned, best_choice, strict=True)
     ]
     if tune_portions:
