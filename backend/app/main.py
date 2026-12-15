@@ -15,6 +15,7 @@ from app.config import CORS_ORIGINS
 from app.db import SessionLocal, get_session, init_db
 from app.ingest import sync_halls
 from app.models import DiningHall
+from app.planner import MEAL_SOURCES, Targets, plan_day
 from app.preferences import Preferences, parse_preferences
 from app.schemas import (
     ComboOut,
@@ -25,6 +26,11 @@ from app.schemas import (
     MacrosOut,
     MenuItemOut,
     MenuOut,
+    PlannedDishOut,
+    PlannedMealOut,
+    PlanOut,
+    PlanTotalsOut,
+    TargetsOut,
 )
 from app.scraper.halls import HALLS
 
@@ -187,5 +193,50 @@ def get_combos(
                 dishes=[DishOut(**vars(d)) for d in c.dishes],
             )
             for c in combos
+        ],
+    )
+
+
+@app.get("/api/plan", response_model=PlanOut)
+def get_plan(
+    session: SessionDep,
+    prefs: PreferencesDep,
+    protein: Annotated[float, Query(gt=0, le=500, description="Daily protein target (g)")],
+    calories: Annotated[float, Query(gt=0, le=10000, description="Daily calorie target")],
+    carbs: Annotated[float | None, Query(gt=0, le=1000)] = None,
+    fat: Annotated[float | None, Query(gt=0, le=500)] = None,
+    on: Annotated[date | None, Query(alias="date")] = None,
+    meals: Annotated[str, Query(description="Comma-separated meals")] = "breakfast,lunch,dinner",
+    halls: Annotated[str | None, Query(description="Comma-separated hall slugs")] = None,
+):
+    """Propose breakfast, lunch and dinner across halls that best hit the targets."""
+    meal_list = [m.strip() for m in meals.split(",") if m.strip()]
+    unknown = [m for m in meal_list if m not in MEAL_SOURCES]
+    if not meal_list or unknown:
+        raise HTTPException(422, f"meals must be from: {', '.join(MEAL_SOURCES)}")
+    hall_list = [h.strip() for h in halls.split(",") if h.strip()] if halls else None
+    if hall_list and (bad := [h for h in hall_list if h not in HALLS]):
+        raise HTTPException(422, f"Unknown dining hall(s): {', '.join(bad)}")
+
+    served_on = on or queries.latest_campus_date(session)
+    if served_on is None:
+        raise HTTPException(404, "No menus saved yet")
+
+    targets = Targets(protein, calories, carbs, fat)
+    plan = plan_day(queries.planner_menus(session, served_on, prefs, hall_list), targets, meal_list)
+    hall_rows = {h.slug: h for h in session.scalars(select(DiningHall))}
+    return PlanOut(
+        date=served_on,
+        targets=TargetsOut(**vars(targets)),
+        missing_meals=plan.missing_meals,
+        totals=PlanTotalsOut(**vars(plan.totals)),
+        meals=[
+            PlannedMealOut(
+                meal=m.meal,
+                hall=HallOut.model_validate(hall_rows[m.hall_slug], from_attributes=True),
+                totals=PlanTotalsOut(**vars(m.totals)),
+                dishes=[PlannedDishOut(**vars(d), servings=s) for d, s in m.portions],
+            )
+            for m in plan.meals
         ],
     )

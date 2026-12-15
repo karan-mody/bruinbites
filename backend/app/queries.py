@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.clock import campus_today
 from app.combos import Dish
 from app.models import DiningHall, MenuOffering
+from app.planner import MEAL_SOURCES, HallMenu
 from app.preferences import Preferences
 
 MEAL_ORDER = ["breakfast", "brunch", "lunch", "lunch_dinner", "dinner", "late_night", "all_day"]
@@ -91,3 +92,49 @@ def to_dish(offering: MenuOffering) -> Dish:
         sugar_g=item.sugar_g,
         sodium_mg=item.sodium_mg,
     )
+
+
+def latest_campus_date(session: Session) -> date | None:
+    """Today if any hall has a menu for today, else the most recent day with any menu."""
+    today = campus_today()
+    has_today = session.scalar(
+        select(func.count(MenuOffering.id)).where(MenuOffering.served_on == today)
+    )
+    if has_today:
+        return today
+    return session.scalar(select(func.max(MenuOffering.served_on)))
+
+
+def planner_menus(
+    session: Session, served_on: date, prefs: Preferences, hall_slugs: list[str] | None = None
+) -> dict[str, list[HallMenu]]:
+    """Eligible dishes for each planned meal (breakfast/lunch/dinner), grouped by hall."""
+    query = (
+        select(MenuOffering)
+        .join(MenuOffering.hall)
+        .options(joinedload(MenuOffering.item), joinedload(MenuOffering.hall))
+        .where(MenuOffering.served_on == served_on)
+        .order_by(MenuOffering.id)
+    )
+    if hall_slugs:
+        query = query.where(DiningHall.slug.in_(hall_slugs))
+
+    # (planned meal, hall slug) -> dishes, de-duplicated by name
+    grouped: dict[tuple[str, str], dict[str, Dish]] = {}
+    halls: dict[str, DiningHall] = {}
+    for offering in session.scalars(query).unique():
+        item = offering.item
+        if item.protein_g is None or not prefs.allows(item):
+            continue
+        halls[offering.hall.slug] = offering.hall
+        for meal, sources in MEAL_SOURCES.items():
+            if offering.meal_period in sources:
+                grouped.setdefault((meal, offering.hall.slug), {}).setdefault(
+                    item.name, to_dish(offering)
+                )
+
+    menus: dict[str, list[HallMenu]] = {}
+    for (meal, slug), dishes in grouped.items():
+        hall = halls[slug]
+        menus.setdefault(meal, []).append(HallMenu(slug, hall.name, tuple(dishes.values())))
+    return menus

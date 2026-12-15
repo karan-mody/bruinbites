@@ -85,3 +85,37 @@ class CombosOut(BaseModel):
     meal: str
     available_meals: list[str]
     combos: list[ComboOut]
+
+
+class PlannedDishOut(DishOut):
+    servings: float
+
+
+class PlanTotalsOut(BaseModel):
+    calories: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+    fiber_g: float
+
+
+class PlannedMealOut(BaseModel):
+    meal: str
+    hall: HallOut
+    dishes: list[PlannedDishOut]
+    totals: PlanTotalsOut
+
+
+class TargetsOut(BaseModel):
+    protein_g: float
+    calories: float
+    carbs_g: float | None
+    fat_g: float | None
+
+
+class PlanOut(BaseModel):
+    date: date
+    targets: TargetsOut
+    meals: list[PlannedMealOut]
+    missing_meals: list[str]
+    totals: PlanTotalsOut
