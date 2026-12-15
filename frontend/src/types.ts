@@ -4,18 +4,55 @@ export interface Hall {
   slug: string;
   name: string;
   url: string;
+  kind: "residential" | "takeout";
 }
 
-export interface Dish {
+export interface HallSummary extends Hall {
+  latest_menu_date: string | null;
+}
+
+/** Nutrition for one serving. null when UCLA doesn't list a value. */
+export interface Nutrition {
+  serving_size: string | null;
+  calories: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  fiber_g: number | null;
+  sugar_g: number | null;
+  sodium_mg: number | null;
+}
+
+export interface Dish extends Nutrition {
   name: string;
   station: string;
   protein_g: number;
+  protein_source: "nutrition" | "estimate" | null;
   is_vegan: boolean;
+}
+
+export interface Macros {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  sugar_g: number;
+  sodium_mg: number;
+  complete: boolean;
+}
+
+export interface CalorieSplit {
+  protein: number;
+  carbs: number;
+  fat: number;
 }
 
 export interface Combo {
   total_protein_g: number;
   is_vegan: boolean;
+  protein_per_100_kcal: number | null;
+  macros: Macros;
+  calorie_split: CalorieSplit | null;
   dishes: Dish[];
 }
 
@@ -27,7 +64,7 @@ export interface CombosResponse {
   combos: Combo[];
 }
 
-export interface MenuItem {
+export interface MenuItem extends Nutrition {
   name: string;
   station: string;
   is_vegetarian: boolean;
@@ -35,6 +72,7 @@ export interface MenuItem {
   protein_g: number | null;
   protein_source: string | null;
   tags: string[];
+  allergens: string[];
 }
 
 export interface MenuResponse {

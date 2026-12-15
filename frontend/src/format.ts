@@ -2,6 +2,7 @@ const MEAL_LABELS: Record<string, string> = {
   breakfast: "Breakfast",
   brunch: "Brunch",
   lunch: "Lunch",
+  lunch_dinner: "Lunch / Dinner",
   dinner: "Dinner",
   late_night: "Late Night",
   all_day: "All Day",
@@ -20,3 +21,11 @@ export function formatDate(isoDate: string): string {
 }
 
 export const grams = (value: number) => `${Math.round(value)}g`;
+
+export const optionalGrams = (value: number | null) => (value === null ? "—" : grams(value));
+
+export const kcal = (value: number | null) => (value === null ? "—" : `${Math.round(value)}`);
+
+export function servingsLabel(servings: number): string {
+  return `${servings}×`;
+}
