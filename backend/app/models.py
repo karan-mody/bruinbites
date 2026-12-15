@@ -106,6 +106,12 @@ class Student(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime)
     verified_at: Mapped[datetime] = mapped_column(DateTime)
 
+    # Daily goals, used by the tracker calendar. Carbs and fat are optional.
+    protein_target: Mapped[float | None] = mapped_column(Float, default=None)
+    calories_target: Mapped[float | None] = mapped_column(Float, default=None)
+    carbs_target: Mapped[float | None] = mapped_column(Float, default=None)
+    fat_target: Mapped[float | None] = mapped_column(Float, default=None)
+
 
 class VerificationCode(Base):
     """A one-time code emailed to a student. Only a hash of the code is stored."""
@@ -134,3 +140,24 @@ class AuthSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
 
     student: Mapped[Student] = relationship()
+
+
+class LogEntry(Base):
+    """One food a student ate. Nutrition is copied per serving when it's logged, so the log
+    stays correct even if the dining hall later changes the dish."""
+
+    __tablename__ = "log_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("students.id"), index=True)
+    eaten_on: Mapped[date] = mapped_column(Date, index=True)
+    meal: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(256))
+    hall_slug: Mapped[str | None] = mapped_column(String(64), default=None)  # None = custom
+    servings: Mapped[float] = mapped_column(Float, default=1.0)
+    calories: Mapped[float] = mapped_column(Float, default=0.0)
+    protein_g: Mapped[float] = mapped_column(Float, default=0.0)
+    carbs_g: Mapped[float] = mapped_column(Float, default=0.0)
+    fat_g: Mapped[float] = mapped_column(Float, default=0.0)
+    fiber_g: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime)

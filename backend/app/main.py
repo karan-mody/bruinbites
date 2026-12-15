@@ -9,21 +9,29 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import auth, queries
+from app import auth, queries, tracking
+from app.clock import campus_today
 from app.combos import RankBy, top_combos
 from app.config import CORS_ORIGINS
 from app.db import SessionLocal, get_session, init_db
 from app.email import EmailSender, make_sender
 from app.ingest import sync_halls
-from app.models import DiningHall, Student
+from app.models import DiningHall, LogEntry, Student
 from app.planner import MEAL_SOURCES, Targets, plan_day
 from app.preferences import Preferences, parse_preferences
 from app.schemas import (
+    CalendarOut,
     ComboOut,
     CombosOut,
     DishOut,
+    GoalsIn,
+    GoalsOut,
     HallOut,
     HallSummaryOut,
+    LogDayOut,
+    LogEntryIn,
+    LogEntryOut,
+    LogEntryUpdate,
     MacrosOut,
     MenuItemOut,
     MenuOut,
@@ -52,7 +60,10 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="BruinBites API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
-    CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["*"]
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["*"],
 )
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -362,8 +373,16 @@ def verify_sign_in(body: VerifyIn, session: SessionDep):
     return SignedInOut(token=token, student=_student_out(student))
 
 
+def _goals_out(goals: tracking.Goals) -> GoalsOut:
+    return GoalsOut(**vars(goals))
+
+
 def _student_out(student: Student) -> StudentOut:
-    return StudentOut(email=student.email, school=_school_out(get_school(student.school_slug)))
+    return StudentOut(
+        email=student.email,
+        school=_school_out(get_school(student.school_slug)),
+        goals=_goals_out(tracking.Goals.of(student)),
+    )
 
 
 @app.get("/api/me", response_model=StudentOut)
@@ -379,3 +398,141 @@ def logout(session: SessionDep, authorization: Annotated[str | None, Header()] =
         auth.sign_out(session, token)
         session.commit()
     return Response(status_code=204)
+
+
+# --- Meal log and tracker (signed-in students only) ----------------------------------------
+
+
+def require_student(student: StudentDep) -> Student:
+    if student is None:
+        raise HTTPException(status_code=401, detail="Verify your school email to use the log")
+    return student
+
+
+SignedInDep = Annotated[Student, Depends(require_student)]
+
+
+def _entry_out(entry: LogEntry) -> LogEntryOut:
+    return LogEntryOut(
+        id=entry.id,
+        date=entry.eaten_on,
+        meal=entry.meal,
+        name=entry.name,
+        hall=entry.hall_slug,
+        servings=entry.servings,
+        calories=entry.calories,
+        protein_g=entry.protein_g,
+        carbs_g=entry.carbs_g,
+        fat_g=entry.fat_g,
+        fiber_g=entry.fiber_g,
+    )
+
+
+@app.put("/api/me/goals", response_model=GoalsOut)
+def set_goals(body: GoalsIn, session: SessionDep, student: SignedInDep):
+    """Save daily protein and calorie goals (carbs and fat optional) for the tracker."""
+    student.protein_target = body.protein_g
+    student.calories_target = body.calories
+    student.carbs_target = body.carbs_g
+    student.fat_target = body.fat_g
+    session.commit()
+    return _goals_out(tracking.Goals.of(student))
+
+
+@app.get("/api/log", response_model=LogDayOut)
+def get_log_day(
+    session: SessionDep,
+    student: SignedInDep,
+    on: Annotated[date | None, Query(alias="date")] = None,
+):
+    """Everything logged on one day (default today), with totals against the goals."""
+    day = on or campus_today()
+    entries = tracking.entries_between(session, student, day, day)
+    totals = tracking.day_totals(entries)
+    goals = tracking.Goals.of(student)
+    return LogDayOut(
+        date=day,
+        goals=_goals_out(goals),
+        entries=[_entry_out(e) for e in entries],
+        totals=vars(totals),
+        on_target=bool(entries) and goals.on_target(totals),
+    )
+
+
+@app.post("/api/log", response_model=list[LogEntryOut], status_code=201)
+def add_log_entries(body: list[LogEntryIn], session: SessionDep, student: SignedInDep):
+    """Log one or more foods, e.g. every dish of a combo or a planned meal."""
+    if not body or len(body) > 20:
+        raise HTTPException(422, "Log between 1 and 20 foods at a time")
+    try:
+        entries = [
+            tracking.add_entry(
+                session,
+                student,
+                eaten_on=item.date,
+                meal=item.meal,
+                name=item.name.strip(),
+                hall_slug=item.hall,
+                servings=item.servings,
+                calories=item.calories,
+                protein_g=item.protein_g,
+                carbs_g=item.carbs_g,
+                fat_g=item.fat_g,
+                fiber_g=item.fiber_g,
+            )
+            for item in body
+        ]
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(422, str(exc)) from None
+    session.commit()
+    return [_entry_out(e) for e in entries]
+
+
+@app.patch("/api/log/{entry_id}", response_model=LogEntryOut)
+def update_log_entry(
+    entry_id: int, body: LogEntryUpdate, session: SessionDep, student: SignedInDep
+):
+    entry = tracking.get_entry(session, student, entry_id)
+    if entry is None:
+        raise HTTPException(404, "No such log entry")
+    entry.servings = body.servings
+    session.commit()
+    return _entry_out(entry)
+
+
+@app.delete("/api/log/{entry_id}", status_code=204)
+def delete_log_entry(entry_id: int, session: SessionDep, student: SignedInDep):
+    entry = tracking.get_entry(session, student, entry_id)
+    if entry is None:
+        raise HTTPException(404, "No such log entry")
+    session.delete(entry)
+    session.commit()
+    return Response(status_code=204)
+
+
+@app.get("/api/log/calendar", response_model=CalendarOut)
+def get_calendar(
+    session: SessionDep,
+    student: SignedInDep,
+    start: date,
+    end: date,
+):
+    """Daily totals between two dates, with weekly and overall averages and streaks."""
+    try:
+        cal = tracking.calendar(session, student, start, end, campus_today())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+    def period(p: tracking.PeriodStats) -> dict:
+        return {**vars(p), "average": vars(p.average)}
+
+    return CalendarOut(
+        start=cal.start,
+        end=cal.end,
+        goals=_goals_out(cal.goals),
+        days=[{**vars(d), "totals": vars(d.totals)} for d in cal.days],
+        weeks=[period(w) for w in cal.weeks],
+        summary=period(cal.summary),
+        streaks=vars(cal.streaks),
+    )

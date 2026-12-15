@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class HallOut(BaseModel):
@@ -151,8 +151,102 @@ class VerifyIn(BaseModel):
 class StudentOut(BaseModel):
     email: str
     school: SchoolOut
+    goals: "GoalsOut"
 
 
 class SignedInOut(BaseModel):
     token: str
     student: StudentOut
+
+
+class LogEntryIn(BaseModel):
+    """Something the student ate. Nutrition is per serving."""
+
+    date: date
+    meal: str
+    name: str = Field(min_length=1, max_length=256)
+    hall: str | None = None  # None for custom foods
+    servings: float = Field(default=1.0, gt=0, le=10)
+    calories: float = Field(ge=0, le=5000)
+    protein_g: float = Field(ge=0, le=500)
+    carbs_g: float = Field(default=0, ge=0, le=1000)
+    fat_g: float = Field(default=0, ge=0, le=500)
+    fiber_g: float = Field(default=0, ge=0, le=200)
+
+
+class LogEntryUpdate(BaseModel):
+    servings: float = Field(gt=0, le=10)
+
+
+class LogEntryOut(BaseModel):
+    id: int
+    date: date
+    meal: str
+    name: str
+    hall: str | None
+    servings: float
+    calories: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+    fiber_g: float
+
+
+class DayTotalsOut(BaseModel):
+    calories: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+    fiber_g: float
+
+
+class GoalsOut(BaseModel):
+    protein_g: float | None
+    calories: float | None
+    carbs_g: float | None
+    fat_g: float | None
+
+
+class GoalsIn(BaseModel):
+    protein_g: float = Field(gt=0, le=500)
+    calories: float = Field(gt=0, le=10000)
+    carbs_g: float | None = Field(default=None, gt=0, le=1000)
+    fat_g: float | None = Field(default=None, gt=0, le=500)
+
+
+class LogDayOut(BaseModel):
+    date: date
+    goals: GoalsOut
+    entries: list[LogEntryOut]
+    totals: DayTotalsOut
+    on_target: bool
+
+
+class CalendarDayOut(BaseModel):
+    date: date
+    entries: int
+    totals: DayTotalsOut
+    on_target: bool
+
+
+class PeriodOut(BaseModel):
+    start: date
+    end: date
+    days_logged: int
+    days_on_target: int
+    average: DayTotalsOut
+
+
+class StreaksOut(BaseModel):
+    current: int
+    longest: int
+
+
+class CalendarOut(BaseModel):
+    start: date
+    end: date
+    goals: GoalsOut
+    days: list[CalendarDayOut]
+    weeks: list[PeriodOut]
+    summary: PeriodOut
+    streaks: StreaksOut
