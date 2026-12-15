@@ -33,7 +33,10 @@ from app.scraper.nutrition import NutritionFacts
 from app.scraper.parser import ParsedItem, parse_menu
 
 FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
-SAMPLE_PAGE = FIXTURES / "bruin_plate_sample.html"
+SAMPLE_PAGES = {
+    "bruin-plate": FIXTURES / "bruin_plate_sample.html",
+    "de-neve": FIXTURES / "de_neve_sample.html",
+}
 SAMPLE_NUTRITION = FIXTURES / "sample_nutrition.json"
 
 
@@ -50,7 +53,8 @@ def _print_results(results: list[HallResult]) -> None:
 
 
 def load_sample(served_on: date) -> None:
-    _save("bruin-plate", served_on, parse_menu(SAMPLE_PAGE.read_text()))
+    for slug, page in SAMPLE_PAGES.items():
+        _save(slug, served_on, parse_menu(page.read_text()))
     demo = json.loads(SAMPLE_NUTRITION.read_text())["items"]
     with SessionLocal.begin() as session:
         for name, values in demo.items():

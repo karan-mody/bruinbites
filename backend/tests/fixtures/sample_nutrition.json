@@ -502,6 +502,227 @@
     "Black Beans",
     "Salsa"
    ]
+  },
+  "Egg White Veggie Omelet": {
+   "serving_size": "1 omelet",
+   "calories": 190,
+   "protein_g": 22.0,
+   "carbs_g": 6,
+   "fat_g": 8,
+   "fiber_g": 1.5,
+   "sugar_g": 2,
+   "sodium_mg": 380,
+   "allergens": [
+    "Eggs",
+    "Milk"
+   ],
+   "ingredients": [
+    "Egg Whites",
+    "Spinach",
+    "Mushrooms",
+    "Feta"
+   ]
+  },
+  "Hash Browns": {
+   "serving_size": "1 cup",
+   "calories": 220,
+   "protein_g": 2.5,
+   "carbs_g": 28,
+   "fat_g": 11,
+   "fiber_g": 2.5,
+   "sugar_g": 0.5,
+   "sodium_mg": 330,
+   "allergens": [],
+   "ingredients": [
+    "Potatoes",
+    "Canola Oil"
+   ]
+  },
+  "Cottage Cheese & Fruit Bowl": {
+   "serving_size": "1 cup",
+   "calories": 200,
+   "protein_g": 24.0,
+   "carbs_g": 16,
+   "fat_g": 4.5,
+   "fiber_g": 1.5,
+   "sugar_g": 13,
+   "sodium_mg": 620,
+   "allergens": [
+    "Milk"
+   ],
+   "ingredients": [
+    "Low Fat Cottage Cheese",
+    "Pineapple",
+    "Berries"
+   ]
+  },
+  "Peanut Butter Toast": {
+   "serving_size": "2 slices",
+   "calories": 360,
+   "protein_g": 13.0,
+   "carbs_g": 34,
+   "fat_g": 19,
+   "fiber_g": 5,
+   "sugar_g": 7,
+   "sodium_mg": 390,
+   "allergens": [
+    "Peanuts",
+    "Wheat",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Whole Wheat Bread",
+    "Peanut Butter"
+   ]
+  },
+  "Seitan Power Bowl": {
+   "serving_size": "1 bowl",
+   "calories": 420,
+   "protein_g": 38.0,
+   "carbs_g": 40,
+   "fat_g": 10,
+   "fiber_g": 7,
+   "sugar_g": 5,
+   "sodium_mg": 760,
+   "allergens": [
+    "Wheat",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Seitan",
+    "Brown Rice",
+    "Kale",
+    "Tahini Dressing"
+   ]
+  },
+  "Beef Barbacoa Burrito": {
+   "serving_size": "1 burrito",
+   "calories": 720,
+   "protein_g": 38,
+   "carbs_g": 70,
+   "fat_g": 30,
+   "fiber_g": 8,
+   "sugar_g": 4,
+   "sodium_mg": 1400,
+   "allergens": [
+    "Wheat",
+    "Milk"
+   ],
+   "ingredients": []
+  },
+  "Spinach Ricotta Calzone": {
+   "serving_size": "1 calzone",
+   "calories": 610,
+   "protein_g": 27.0,
+   "carbs_g": 70,
+   "fat_g": 23,
+   "fiber_g": 4,
+   "sugar_g": 5,
+   "sodium_mg": 980,
+   "allergens": [
+    "Milk",
+    "Wheat",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Pizza Dough",
+    "Ricotta",
+    "Mozzarella",
+    "Spinach"
+   ]
+  },
+  "Black Bean & Corn Salad": {
+   "serving_size": "1 cup",
+   "calories": 180,
+   "protein_g": 8.0,
+   "carbs_g": 30,
+   "fat_g": 3.5,
+   "fiber_g": 9,
+   "sugar_g": 4,
+   "sodium_mg": 290,
+   "allergens": [],
+   "ingredients": [
+    "Black Beans",
+    "Corn",
+    "Red Onion",
+    "Lime"
+   ]
+  },
+  "Tofu Pad See Ew": {
+   "serving_size": "1 1/2 cup",
+   "calories": 520,
+   "protein_g": 22.0,
+   "carbs_g": 72,
+   "fat_g": 16,
+   "fiber_g": 4,
+   "sugar_g": 14,
+   "sodium_mg": 1150,
+   "allergens": [
+    "Soy",
+    "Wheat",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Rice Noodles",
+    "Tofu",
+    "Chinese Broccoli",
+    "Soy Sauce"
+   ]
+  },
+  "Orange Chicken": {
+   "serving_size": "1 cup",
+   "calories": 480,
+   "protein_g": 24,
+   "carbs_g": 50,
+   "fat_g": 20,
+   "fiber_g": 1,
+   "sugar_g": 22,
+   "sodium_mg": 800,
+   "allergens": [
+    "Wheat",
+    "Soy"
+   ],
+   "ingredients": []
+  },
+  "Impossible Burger": {
+   "serving_size": "1 burger",
+   "calories": 540,
+   "protein_g": 26.0,
+   "carbs_g": 48,
+   "fat_g": 26,
+   "fiber_g": 5,
+   "sugar_g": 9,
+   "sodium_mg": 890,
+   "allergens": [
+    "Soy",
+    "Wheat",
+    "Gluten"
+   ],
+   "ingredients": [
+    "Impossible Patty",
+    "Brioche Bun",
+    "Lettuce",
+    "Tomato"
+   ]
+  },
+  "Edamame Quinoa Bowl": {
+   "serving_size": "1 1/2 cup",
+   "calories": 380,
+   "protein_g": 21.0,
+   "carbs_g": 42,
+   "fat_g": 13,
+   "fiber_g": 9,
+   "sugar_g": 6,
+   "sodium_mg": 420,
+   "allergens": [
+    "Soy"
+   ],
+   "ingredients": [
+    "Edamame",
+    "Quinoa",
+    "Cabbage",
+    "Ginger Dressing"
+   ]
   }
  }
 }
