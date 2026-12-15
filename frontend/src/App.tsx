@@ -6,17 +6,24 @@ import { PreferencesPanel } from "./components/PreferencesPanel";
 import { loadPreferences, type Preferences, savePreferences } from "./preferences";
 import type { HallSummary, School, SignedIn, Student } from "./types";
 import { CombosView } from "./views/CombosView";
+import { loadTargets } from "./targets";
+import { goalsFromTargets } from "./tracker";
 import { PlanView } from "./views/PlanView";
+import { TrackerView } from "./views/TrackerView";
 
-type View = "combos" | "plan";
+type View = "combos" | "plan" | "tracker";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "combos", label: "Top combos" },
   { id: "plan", label: "Daily plan" },
+  { id: "tracker", label: "Tracker" },
 ];
 
-// The view lives in the URL hash (#plan) so it survives reloads and can be linked.
-const viewFromHash = (): View => (window.location.hash === "#plan" ? "plan" : "combos");
+// The view lives in the URL hash (#plan, #tracker) so it survives reloads and can be linked.
+const viewFromHash = (): View => {
+  const hash = window.location.hash.slice(1);
+  return VIEWS.some((v) => v.id === hash) ? (hash as View) : "combos";
+};
 
 export default function App() {
   const [view, setView] = useState<View>(viewFromHash);
@@ -30,12 +37,20 @@ export default function App() {
   const activeSlug = student?.school.slug ?? schoolSlug;
   const school = schools.find((s) => s.slug === activeSlug) ?? student?.school;
 
+  // New accounts start with the goals already entered on the Daily plan tab.
+  const welcome = (who: Student) => {
+    setStudent(who);
+    if (who.goals.protein_g === null) {
+      api.setGoals(goalsFromTargets(loadTargets())).catch(() => undefined);
+    }
+  };
+
   useEffect(() => {
     api.schools().then(setSchools).catch(() => setSchools([]));
     if (loadToken()) {
       api
         .me()
-        .then(setStudent)
+        .then(welcome)
         .catch(() => saveToken(null));
     }
     const onHashChange = () => setView(viewFromHash());
@@ -63,7 +78,7 @@ export default function App() {
   const signedIn = ({ token, student: who }: SignedIn) => {
     saveToken(token);
     changeSchool(who.school.slug);
-    setStudent(who);
+    welcome(who);
   };
 
   const signOut = () => {
@@ -73,7 +88,7 @@ export default function App() {
   };
 
   const selectView = (next: View) => {
-    window.location.hash = next === "plan" ? "plan" : "";
+    window.location.hash = next === "combos" ? "" : next;
     setView(next);
   };
 
@@ -116,12 +131,12 @@ export default function App() {
       </header>
 
       <main>
-        <PreferencesPanel prefs={prefs} onChange={updatePrefs} />
-        {view === "combos" ? (
-          <CombosView halls={halls} prefs={prefs} />
-        ) : (
-          <PlanView halls={halls} prefs={prefs} school={activeSlug} />
+        {view !== "tracker" && <PreferencesPanel prefs={prefs} onChange={updatePrefs} />}
+        {view === "combos" && <CombosView halls={halls} prefs={prefs} canLog={!!student} />}
+        {view === "plan" && (
+          <PlanView halls={halls} prefs={prefs} school={activeSlug} signedIn={!!student} />
         )}
+        {view === "tracker" && <TrackerView signedIn={!!student} />}
       </main>
 
       <footer className="site-footer">

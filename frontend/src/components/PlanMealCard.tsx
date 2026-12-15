@@ -1,7 +1,13 @@
 import { grams, mealLabel, servingsLabel } from "../format";
 import type { PlannedMeal } from "../types";
+import { LogButton } from "./LogButton";
 
-export function PlanMealCard({ meal }: { meal: PlannedMeal }) {
+interface Props {
+  meal: PlannedMeal;
+  onLog?: (meal: PlannedMeal) => Promise<unknown>;
+}
+
+export function PlanMealCard({ meal, onLog }: Props) {
   return (
     <article className="plan-meal" aria-label={mealLabel(meal.meal)}>
       <header className="plan-meal__header">
@@ -33,6 +39,7 @@ export function PlanMealCard({ meal }: { meal: PlannedMeal }) {
         Carbs {grams(meal.totals.carbs_g)} · Fat {grams(meal.totals.fat_g)} · Fiber{" "}
         {grams(meal.totals.fiber_g)}
       </p>
+      {onLog && <LogButton label={`Log ${mealLabel(meal.meal).toLowerCase()}`} onLog={() => onLog(meal)} />}
     </article>
   );
 }

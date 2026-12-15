@@ -2,7 +2,12 @@ import { type Preferences, preferenceParams } from "./preferences";
 import type { Targets } from "./targets";
 import { loadToken } from "./account";
 import type {
+  CalendarResponse,
   CombosResponse,
+  Goals,
+  LogDay,
+  LogEntry,
+  NewLogEntry,
   HallSummary,
   MenuResponse,
   PlanResponse,
@@ -26,7 +31,14 @@ export class ApiError extends Error {
 
 type Params = Record<string, string | undefined>;
 
-async function request<T>(path: string, params: Params = {}, body?: unknown): Promise<T> {
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+async function request<T>(
+  path: string,
+  params: Params = {},
+  body?: unknown,
+  method: Method = body === undefined ? "GET" : "POST",
+): Promise<T> {
   const query = new URLSearchParams(
     Object.entries(params).filter((entry): entry is [string, string] => entry[1] !== undefined),
   ).toString();
@@ -35,7 +47,7 @@ async function request<T>(path: string, params: Params = {}, body?: unknown): Pr
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(`${API_BASE}${path}${query ? `?${query}` : ""}`, {
-    method: body === undefined ? "GET" : "POST",
+    method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -49,6 +61,8 @@ async function request<T>(path: string, params: Params = {}, body?: unknown): Pr
 
 const get = <T>(path: string, params: Params = {}) => request<T>(path, params);
 const post = <T>(path: string, body: unknown = {}) => request<T>(path, {}, body);
+const send = <T>(method: Method, path: string, body?: unknown) =>
+  request<T>(path, {}, body, method);
 
 export const api = {
   schools: () => get<School[]>("/api/schools"),
@@ -81,4 +95,12 @@ export const api = {
   verify: (email: string, code: string) => post<SignedIn>("/api/auth/verify", { email, code }),
   me: () => get<Student>("/api/me"),
   logout: () => post<void>("/api/auth/logout"),
+  setGoals: (goals: Goals) => send<Goals>("PUT", "/api/me/goals", goals),
+  logDay: (date?: string) => get<LogDay>("/api/log", { date }),
+  addLog: (entries: NewLogEntry[]) => post<LogEntry[]>("/api/log", entries),
+  updateLog: (id: number, servings: number) =>
+    send<LogEntry>("PATCH", `/api/log/${id}`, { servings }),
+  deleteLog: (id: number) => send<void>("DELETE", `/api/log/${id}`),
+  calendar: (start: string, end: string) =>
+    get<CalendarResponse>("/api/log/calendar", { start, end }),
 };

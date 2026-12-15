@@ -801,3 +801,227 @@ h2 small {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Meal logging */
+.combo-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.log-button {
+  margin-left: auto;
+}
+
+.log-button:disabled {
+  color: var(--green);
+  cursor: default;
+}
+
+.plan-meal .log-button {
+  margin-top: 8px;
+}
+
+/* Tracker */
+.tracker-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.tracker-stat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 2px;
+}
+
+.tracker-stat span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.tracker-stat strong {
+  font-size: 1.4rem;
+}
+
+.tracker-calendar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tracker-calendar__header h2 {
+  margin: 0;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr) 1.1fr;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.calendar-grid__row {
+  display: contents;
+}
+
+.calendar-grid__weekday {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+}
+
+.calendar-day {
+  font: inherit;
+  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.calendar-day:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.calendar-day--outside {
+  opacity: 0.55;
+}
+
+.calendar-day--logged {
+  background: #fff8e1;
+  border-color: #f3d27a;
+}
+
+.calendar-day--on {
+  background: #e8f5e9;
+  border-color: #8fcf95;
+}
+
+.calendar-day.is-today .calendar-day__number {
+  background: var(--blue);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 6px;
+}
+
+.calendar-day.is-selected {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.calendar-day__number {
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.calendar-day__protein {
+  font-weight: 700;
+}
+
+.calendar-day__cal,
+.calendar-week span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.calendar-week {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #eef2f7;
+  font-size: 0.85rem;
+}
+
+.tracker-day {
+  margin-top: 24px;
+}
+
+.log-list {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.log-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.log-list li:first-child {
+  border-top: 0;
+}
+
+.log-list .dish-info {
+  flex: 1;
+}
+
+.log-list__meal {
+  width: 76px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.custom-food {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.custom-food h3 {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .calendar-grid {
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+  }
+
+  .calendar-grid__weekday:last-of-type,
+  .calendar-week,
+  .calendar-day__cal {
+    display: none;
+  }
+
+  .calendar-day {
+    min-height: 52px;
+    padding: 4px;
+    font-size: 0.75rem;
+  }
+
+  .log-list li {
+    flex-wrap: wrap;
+  }
+}

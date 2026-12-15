@@ -119,9 +119,76 @@ export interface School {
   hall_count: number;
 }
 
+export interface Goals {
+  protein_g: number | null;
+  calories: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+}
+
 export interface Student {
   email: string;
   school: School;
+  goals: Goals;
+}
+
+/** A food to log. Nutrition is per serving. */
+export interface NewLogEntry {
+  date: string;
+  meal: string;
+  name: string;
+  hall: string | null;
+  servings: number;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+}
+
+export interface LogEntry extends NewLogEntry {
+  id: number;
+}
+
+export interface DayTotals {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+}
+
+export interface LogDay {
+  date: string;
+  goals: Goals;
+  entries: LogEntry[];
+  totals: DayTotals;
+  on_target: boolean;
+}
+
+export interface CalendarDay {
+  date: string;
+  entries: number;
+  totals: DayTotals;
+  on_target: boolean;
+}
+
+export interface Period {
+  start: string;
+  end: string;
+  days_logged: number;
+  days_on_target: number;
+  average: DayTotals;
+}
+
+export interface CalendarResponse {
+  start: string;
+  end: string;
+  goals: Goals;
+  days: CalendarDay[];
+  weeks: Period[];
+  summary: Period;
+  streaks: { current: number; longest: number };
 }
 
 export interface SignedIn {

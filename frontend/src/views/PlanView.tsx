@@ -5,18 +5,21 @@ import { TargetProgress } from "../components/TargetProgress";
 import { formatDate, mealLabel } from "../format";
 import type { Preferences } from "../preferences";
 import { loadTargets, PLAN_MEALS, saveTargets, type Targets } from "../targets";
-import type { HallSummary, PlanResponse } from "../types";
+import { entriesFor, goalsFromTargets } from "../tracker";
+import type { HallSummary, PlannedMeal, PlanResponse } from "../types";
 
 interface Props {
   halls: HallSummary[];
   prefs: Preferences;
   school: string;
+  /** True when signed in: goals sync to the account and meals can be logged. */
+  signedIn?: boolean;
 }
 
 const numberOrNull = (value: string) => (value ? Number(value) : null);
 
 /** Enter daily targets and get a breakfast/lunch/dinner plan across halls. */
-export function PlanView({ halls, prefs, school }: Props) {
+export function PlanView({ halls, prefs, school, signedIn = false }: Props) {
   const [targets, setTargets] = useState<Targets>(() => loadTargets());
   const [draft, setDraft] = useState<Targets>(targets);
   const [plan, setPlan] = useState<PlanResponse>();
@@ -49,6 +52,7 @@ export function PlanView({ halls, prefs, school }: Props) {
     event.preventDefault();
     saveTargets(draft);
     setTargets(draft);
+    if (signedIn) api.setGoals(goalsFromTargets(draft)).catch(() => undefined);
   };
 
   const toggle = (list: string[], value: string) =>
@@ -189,7 +193,22 @@ export function PlanView({ halls, prefs, school }: Props) {
 
           <div className="plan-grid">
             {plan.meals.map((meal) => (
-              <PlanMealCard key={meal.meal} meal={meal} />
+              <PlanMealCard
+                key={meal.meal}
+                meal={meal}
+                onLog={
+                  signedIn
+                    ? (m: PlannedMeal) =>
+                        api.addLog(
+                          entriesFor(
+                            m.dishes,
+                            m.dishes.map((d) => d.servings),
+                            { date: plan.date, meal: m.meal, hall: m.hall.slug },
+                          ),
+                        )
+                    : undefined
+                }
+              />
             ))}
           </div>
           <p className="fine-print">

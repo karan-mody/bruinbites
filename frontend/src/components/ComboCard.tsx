@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { grams, servingsLabel } from "../format";
 import { MAX_SERVINGS, MIN_SERVINGS, plateTotals, stepServings } from "../macros";
-import type { Combo } from "../types";
+import type { Combo, Dish } from "../types";
+import { LogButton } from "./LogButton";
 import { MacroBar } from "./MacroBar";
 
 interface Props {
   combo: Combo;
   rank: number;
+  /** Present when the student is signed in, so the plate can go in their meal log. */
+  onLog?: (dishes: Dish[], servings: number[]) => Promise<unknown>;
 }
 
-export function ComboCard({ combo, rank }: Props) {
+export function ComboCard({ combo, rank, onLog }: Props) {
   const [servings, setServings] = useState(() => combo.dishes.map(() => 1));
   const totals = plateTotals(combo.dishes, servings);
   const adjust = (index: number, direction: 1 | -1) =>
@@ -87,7 +90,12 @@ export function ComboCard({ combo, rank }: Props) {
         <p className="combo-card__note">Some dishes have no nutrition data, so totals are partial.</p>
       )}
 
-      {combo.is_vegan && <span className="badge badge--vegan">Vegan</span>}
+      <footer className="combo-card__footer">
+        {combo.is_vegan && <span className="badge badge--vegan">Vegan</span>}
+        {onLog && (
+          <LogButton label="Log this meal" onLog={() => onLog(combo.dishes, servings)} />
+        )}
+      </footer>
     </article>
   );
 }

@@ -6,7 +6,8 @@ import { HallPicker } from "../components/HallPicker";
 import { MealTabs } from "../components/MealTabs";
 import { formatDate, mealLabel } from "../format";
 import type { Preferences } from "../preferences";
-import type { CombosResponse, HallSummary, MenuResponse } from "../types";
+import { entriesFor } from "../tracker";
+import type { CombosResponse, Dish, HallSummary, MenuResponse } from "../types";
 
 const HALL_KEY = "bruinbites.hall";
 
@@ -15,10 +16,11 @@ type Status = "loading" | "ready" | "error";
 interface Props {
   halls: HallSummary[];
   prefs: Preferences;
+  canLog?: boolean;
 }
 
 /** Top combos for one hall and one meal, plus every matching dish. */
-export function CombosView({ halls, prefs }: Props) {
+export function CombosView({ halls, prefs, canLog = false }: Props) {
   const [savedHall, setHall] = useState(() => localStorage.getItem(HALL_KEY));
   // The remembered hall if it belongs to this school, else its first hall with a menu.
   const hall =
@@ -123,6 +125,18 @@ export function CombosView({ halls, prefs }: Props) {
                     key={combo.dishes.map((d) => d.name).join("|")}
                     combo={combo}
                     rank={i + 1}
+                    onLog={
+                      canLog
+                        ? (plate: Dish[], servings: number[]) =>
+                            api.addLog(
+                              entriesFor(plate, servings, {
+                                date: combos.date,
+                                meal: combos.meal,
+                                hall: combos.hall.slug,
+                              }),
+                            )
+                        : undefined
+                    }
                   />
                 ))}
               </div>

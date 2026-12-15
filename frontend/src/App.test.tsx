@@ -36,7 +36,10 @@ beforeEach(() => {
   localStorage.clear();
   window.location.hash = "";
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 test("shows the top combos with macros", async () => {
   mockApi();
@@ -180,4 +183,129 @@ test("shows why a sign-in was refused", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Use your UCLA email");
+});
+
+const signedInRoutes = {
+  "/api/me": {
+    email: "joe@ucla.edu",
+    school,
+    goals: { protein_g: 140, calories: 2200, carbs_g: null, fat_g: null },
+  },
+  "/api/log": [],
+};
+
+const requestsTo = (path: string) =>
+  vi
+    .mocked(fetch)
+    .mock.calls.filter(([url]) => String(url).split("?")[0] === path)
+    .map(([, init]) => init);
+
+test("signed-in students can log a combo", async () => {
+  localStorage.setItem("bruinbites.token", "tok");
+  mockApi(signedInRoutes);
+  render(<App />);
+  const card = await screen.findByRole("article", { name: "Combo 1" });
+  fireEvent.click(within(card).getByRole("button", { name: "Log this meal" }));
+  expect(await within(card).findByRole("button", { name: "Logged ✓" })).toBeDisabled();
+
+  const post = requestsTo("/api/log").find((init) => init?.method === "POST")!;
+  const entries = JSON.parse(String(post.body));
+  expect(entries[0]).toMatchObject({ hall: "bruin-plate", date: combos.date, servings: 1 });
+  expect(entries).toHaveLength(combos.combos[0].dishes.length);
+  expect(String(new Headers(post.headers).get("Authorization"))).toBe("Bearer tok");
+});
+
+test("visitors don't see log buttons and the tracker asks them to verify", async () => {
+  mockApi();
+  render(<App />);
+  const card = await screen.findByRole("article", { name: "Combo 1" });
+  expect(within(card).queryByRole("button", { name: "Log this meal" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Tracker" }));
+  expect(await screen.findByText(/Verify your school email/)).toBeInTheDocument();
+});
+
+test("the tracker shows streaks, the calendar and the day's log", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 15, 12));
+  localStorage.setItem("bruinbites.token", "tok");
+  window.location.hash = "#tracker";
+  const goals = signedInRoutes["/api/me"].goals;
+  const totals = (protein_g: number, calories: number) => ({
+    calories,
+    protein_g,
+    carbs_g: 100,
+    fat_g: 50,
+    fiber_g: 10,
+  });
+  mockApi({
+    ...signedInRoutes,
+    "/api/log/calendar": {
+      start: "2026-11-30",
+      end: "2027-01-03",
+      goals,
+      days: [
+        { date: "2026-12-14", entries: 3, totals: totals(150, 2100), on_target: true },
+        { date: "2026-12-15", entries: 1, totals: totals(40, 500), on_target: false },
+      ],
+      weeks: [],
+      summary: {
+        start: "2026-11-30",
+        end: "2027-01-03",
+        days_logged: 2,
+        days_on_target: 1,
+        average: totals(95, 1300),
+      },
+      streaks: { current: 1, longest: 4 },
+    },
+    "/api/log": {
+      date: "2026-12-15",
+      goals,
+      entries: [
+        {
+          id: 7,
+          date: "2026-12-15",
+          meal: "lunch",
+          name: "Tofu Bowl",
+          hall: "bruin-plate",
+          servings: 1,
+          calories: 500,
+          protein_g: 40,
+          carbs_g: 60,
+          fat_g: 12,
+          fiber_g: 5,
+        },
+      ],
+      totals: totals(40, 500),
+      on_target: false,
+    },
+  });
+  render(<App />);
+
+  const summary = await screen.findByRole("region", { name: "Tracker summary" });
+  expect(within(summary).getByText("4 days")).toBeInTheDocument(); // longest streak
+  expect(within(summary).getByText("1 / 2")).toBeInTheDocument();
+  expect(screen.getByRole("gridcell", { name: /Dec 14, 150g protein, on target/ })).toHaveClass(
+    "calendar-day--on",
+  );
+  expect(await screen.findByText("Tofu Bowl")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "More servings of Tofu Bowl" }));
+  await waitFor(() =>
+    expect(requestsTo("/api/log/7").some((init) => init?.method === "PATCH")).toBe(true),
+  );
+
+  const form = screen.getByRole("form", { name: "Add your own food" });
+  fireEvent.change(within(form).getByLabelText("Food"), { target: { value: "Protein shake" } });
+  fireEvent.change(within(form).getByLabelText("Calories"), { target: { value: "200" } });
+  fireEvent.change(within(form).getByLabelText("Protein (g)"), { target: { value: "40" } });
+  fireEvent.submit(form);
+  await waitFor(() => {
+    const post = requestsTo("/api/log").find((init) => init?.method === "POST");
+    expect(JSON.parse(String(post?.body))[0]).toMatchObject({
+      name: "Protein shake",
+      hall: null,
+      protein_g: 40,
+      meal: "snack",
+    });
+  });
 });
