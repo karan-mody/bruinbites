@@ -1,10 +1,11 @@
 # BruinBites
 
-**Find the highest-protein vegetarian plates at UCLA dining halls, every day.**
+**Find the highest-protein plates at every UCLA dining hall, with full macros.**
 
-BruinBites scrapes the daily menu from [UCLA Dining](https://dining.ucla.edu/), estimates
-protein for each dish, and recommends the top 3 vegetarian combos you can build from
-different stations for each meal.
+BruinBites scrapes the daily menus and nutrition facts from [UCLA Dining](https://dining.ucla.edu/)
+and recommends the top 3 combos you can build from different stations for each meal,
+filtered by your diet, allergens and ingredient dislikes, with a complete macro breakdown
+and adjustable portions.
 
 ![BruinBites screenshot](docs/screenshot.png)
 
@@ -12,15 +13,21 @@ different stations for each meal.
 
 ## Features
 
-- **Menu scraper** for Bruin Plate that extracts every dish with its meal, station, and
-  vegetarian/vegan tags.
-- **Protein estimates** from a hand-curated table, matched to dish names by keyword (most
-  specific match wins, so "Tofu Scramble" beats "Tofu").
-- **Combo ranking** that builds plates from different stations and returns the top 3 by
-  total protein, with a diversity rule so the results aren't near-duplicates.
+- **Every dining hall:** the four residential halls (Bruin Plate, De Neve, Epicuria,
+  Spice Kitchen) and seven takeout spots, scraped with one command.
+- **Exact nutrition:** each dish's UCLA nutrition page is scraped once for its serving
+  size, calories, protein, carbs, fat, fiber, sugar, sodium, ingredients and allergens.
+  Hand-entered protein estimates are the fallback for dishes without one.
+- **Food preferences:** vegetarian, vegan or anything; allergens to avoid; ingredients to
+  exclude (matched against dish names and ingredient lists). Saved in the browser.
+- **Combo ranking:** builds plates from different stations and ranks them by total
+  protein or protein per calorie, with an optional calorie cap and a diversity rule so the
+  top 3 aren't near-duplicates.
+- **Macro breakdown per meal:** total calories, protein, carbs, fat and fiber for each
+  combo, plus the share of calories from each macro.
+- **Adjustable portions:** +/- buttons change servings per dish (half-serving steps) and
+  recalculate the totals live.
 - **REST API** (FastAPI) with auto-generated docs at `/docs`.
-- **Responsive web UI** (React + TypeScript) with meal tabs, a day picker, and a full list
-  of vegetarian dishes sorted by protein.
 
 ## Tech stack
 
@@ -36,29 +43,37 @@ different stations for each meal.
 ## How it works
 
 ```
-dining.ucla.edu ──► scraper (parse HTML) ──► database ◄── protein_estimates.json
-                                                │
-                                   FastAPI (combo ranking)
-                                                │
-                                        React frontend
+dining.ucla.edu ──► menu scraper ──────┐
+  (hall pages)                         ▼
+                                   database ◄── protein_estimates.json (fallback)
+dining.ucla.edu ──► nutrition ─────────┘
+  (dish pages)        scraper          │
+                          FastAPI (preferences, combo ranking, macros)
+                                       │
+                         React frontend (portions, macro split)
 ```
 
 1. `app/scraper/parser.py` walks the hall page in order: meal heading, then station, then
    dish cards, reading diet tags from the menu icons. Parsing is pure (HTML in, data out),
    so it's tested against a saved page without network access.
-2. `app/ingest.py` saves the menu. Dishes are stored once in `menu_items` and linked to
-   each day/meal/station in `menu_offerings`, so protein data is entered once per dish.
-   Re-scraping a day replaces it, which makes daily cron runs safe.
-3. `app/combos.py` scores every combination of vegetarian dishes from distinct stations
-   and greedily picks the top 3, skipping any combo that shares more than one dish with a
-   combo already picked.
+2. `app/scraper/nutrition.py` parses each dish's nutrition page. Pages are fetched only
+   for dishes not seen before, with a delay between requests.
+3. `app/ingest.py` saves everything. Dishes are stored once in `menu_items` (keyed by
+   UCLA's recipe id) and linked to each day/meal/station in `menu_offerings`, so
+   nutrition is fetched once per dish. Re-scraping a day replaces it, which makes daily
+   cron runs safe. Real nutrition data always wins over estimates.
+4. `app/preferences.py` filters dishes by diet, allergens (normalized from both menu icons
+   and nutrition pages) and excluded words.
+5. `app/combos.py` scores every combination of eligible dishes from distinct stations and
+   greedily picks the top 3, skipping any combo that shares more than one dish with a
+   combo already picked. It also computes macro totals and the calorie split.
 
 ### Database schema
 
 | Table               | Purpose                                                        |
 | ------------------- | -------------------------------------------------------------- |
 | `dining_halls`      | Halls (slug, name, menu URL)                                   |
-| `menu_items`        | Each unique dish: diet flags, tags, protein and its source     |
+| `menu_items`        | Each unique dish: diet flags, allergens, ingredients, serving size, calories and macros, and where the protein value came from |
 | `menu_offerings`    | When/where a dish is served: hall, date, meal period, station  |
 | `protein_estimates` | Hand-entered keyword → grams of protein per serving            |
 
@@ -72,9 +87,9 @@ cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
-python -m app.cli scrape          # scrape today's Bruin Plate menu
+python -m app.cli scrape --hall all   # scrape today's menus + nutrition for every hall
 # or, if the dining halls are closed (e.g. during break):
-python -m app.cli load-sample     # load demo menu data, no network needed
+python -m app.cli load-sample     # load a demo menu with nutrition, no network needed
 
 uvicorn app.main:app --reload     # API at http://localhost:8000 (docs at /docs)
 
@@ -87,7 +102,9 @@ npm run dev                       # open http://localhost:5173
 Other CLI commands:
 
 ```bash
-python -m app.cli scrape --date 2027-01-06          # a specific day
+python -m app.cli scrape --hall de-neve --date 2027-01-06   # one hall, a specific day
+python -m app.cli scrape --skip-nutrition            # menus only (faster)
+python -m app.cli nutrition                          # fetch nutrition still missing
 python -m app.cli load-html saved_page.html --date 2027-01-06
 python -m app.cli estimates                          # re-apply protein_estimates.json
 ```
@@ -95,20 +112,30 @@ python -m app.cli estimates                          # re-apply protein_estimate
 ### Tests
 
 ```bash
-cd backend && pytest        # parser, protein matching, ingest, ranking, API
-cd frontend && npm test     # UI components
+cd backend && pytest        # parsers, preferences, ingest, ranking, macros, API
+cd frontend && npm test     # components, portion math, saved preferences
 ```
 
 ## API
 
-| Endpoint                                   | Description                                    |
-| ------------------------------------------ | ---------------------------------------------- |
-| `GET /api/halls`                           | Supported dining halls                         |
-| `GET /api/halls/{slug}/dates`              | Days with saved menus                          |
-| `GET /api/halls/{slug}/menu?date=&vegetarian=` | Menu grouped by meal                       |
-| `GET /api/halls/{slug}/combos?date=&meal=&size=3&limit=3` | Top protein combos for a meal   |
+| Endpoint                         | Description                                          |
+| -------------------------------- | ---------------------------------------------------- |
+| `GET /api/halls`                 | All halls, with the date of each one's latest menu   |
+| `GET /api/halls/{slug}/dates`    | Days with saved menus                                |
+| `GET /api/halls/{slug}/menu`     | Menu grouped by meal, with nutrition per dish        |
+| `GET /api/halls/{slug}/combos`   | Top combos for a meal, with macro totals             |
 
-`date` defaults to today, falling back to the most recent saved menu.
+Shared query parameters:
+
+| Param      | Example            | Meaning                                                  |
+| ---------- | ------------------ | -------------------------------------------------------- |
+| `date`     | `2027-01-06`       | Defaults to today, else the most recent saved menu       |
+| `diet`     | `vegan`            | `vegetarian` (default), `vegan` or `any`                 |
+| `avoid`    | `milk,soy`         | Allergens: milk, eggs, soy, wheat, gluten, peanuts, tree_nuts, sesame, fish, shellfish |
+| `exclude`  | `mushroom,olive`   | Words to keep out of dish names and ingredients          |
+
+Combo-only parameters: `meal`, `size` (dishes per plate, default 3), `limit` (default 3),
+`rank_by` (`protein` or `lean`), `max_calories`.
 
 ## Deploying (free tier)
 
@@ -119,13 +146,15 @@ cd frontend && npm test     # UI components
 
 ## Roadmap
 
-- [ ] All dining halls (add entries to `app/scraper/halls.py`; the page layout is shared)
-- [ ] Daily auto-updates via a scheduled GitHub Action that runs `python -m app.cli scrape`
-- [ ] Use UCLA's per-dish nutrition pages for exact protein (`protein_source = "nutrition"`
-      is already supported and is never overwritten by estimates)
-- [ ] Protein goal tracker
+- [x] All dining halls and takeout spots
+- [x] Exact nutrition and serving sizes from UCLA's per-dish pages
+- [x] Food preferences, macro breakdown and adjustable portions
+- [ ] Daily auto-updates via a scheduled GitHub Action that runs `scrape --hall all`
+- [ ] Protein goal tracker (daily target, log meals, progress)
+- [ ] Database migrations with Alembic (for now, delete `bruinbites.db` after schema changes)
 
 ## Notes
 
-Protein values are estimates for a typical serving and are meant as a guide. Menu data
+Nutrition comes from UCLA's published values; dishes marked "est." use hand-entered
+estimates and are meant as a guide. Menu data
 belongs to UCLA Dining; this is a student project and is not affiliated with UCLA.
