@@ -149,6 +149,7 @@ pip install -e ".[dev]"
 python -m app.cli daily --days-ahead 0   # scrape today's menus + nutrition at every school
 # or, if the dining halls are closed (e.g. during break):
 python -m app.cli load-sample     # demo menus (2 UCLA halls + 1 Claremont café), no network
+                                  # shown with a "Demo data" label on the site
 
 uvicorn app.main:app --reload     # API at http://localhost:8000 (docs at /docs)
 
@@ -157,6 +158,12 @@ cd frontend
 npm install
 npm run dev                       # open http://localhost:5173
 ```
+
+Demo menus from `load-sample` are labeled "Demo data" on the site and "(demo menu)" in
+the hall picker, so they can't be mistaken for what a hall is serving. A real scrape of
+the same hall and day replaces them; delete `backend/bruinbites.db` to clear them
+entirely. After pulling a version with database changes, delete `bruinbites.db` and
+re-run your scrape or `load-sample` (there are no migrations yet).
 
 Signing in locally: verification codes are printed in the API's terminal instead of being
 emailed (`[email] to=you@ucla.edu code=123456`). To send real email, set

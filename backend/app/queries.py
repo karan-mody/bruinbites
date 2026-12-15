@@ -22,6 +22,16 @@ def get_hall(session: Session, slug: str) -> DiningHall | None:
     return session.scalar(select(DiningHall).where(DiningHall.slug == slug))
 
 
+def demo_menus(session: Session) -> set[tuple[int, date]]:
+    """(hall id, day) pairs whose menu is sample data from `cli load-sample`."""
+    rows = session.execute(
+        select(MenuOffering.hall_id, MenuOffering.served_on)
+        .where(MenuOffering.is_demo.is_(True))
+        .distinct()
+    )
+    return {(hall_id, day) for hall_id, day in rows}
+
+
 def latest_menu_dates(session: Session) -> dict[int, date]:
     rows = session.execute(
         select(MenuOffering.hall_id, func.max(MenuOffering.served_on)).group_by(

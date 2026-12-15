@@ -175,3 +175,23 @@ def test_lists_another_schools_halls(client):
     assert [h["slug"] for h in halls] == ["scripps-malott", "cmc-collins", "pitzer-mcconnell"]
     assert halls[1]["school"] == "cmc"
     assert client.get("/api/halls", params={"school": "hogwarts"}).status_code == 422
+
+
+def test_real_menus_are_not_demo(client):
+    halls = {h["slug"]: h for h in client.get("/api/halls").json()}
+    assert halls["bruin-plate"]["latest_menu_is_demo"] is False
+    assert client.get("/api/halls/bruin-plate/combos").json()["is_demo"] is False
+
+
+def test_sample_menus_are_labeled_demo(client, session, sample_html):
+    save_menu(session, get_hall("de-neve"), DAY, parse_menu(sample_html), demo=True)
+    session.commit()
+    halls = {h["slug"]: h for h in client.get("/api/halls").json()}
+    assert halls["de-neve"]["latest_menu_is_demo"] is True
+    assert client.get("/api/halls/de-neve/combos").json()["is_demo"] is True
+    assert client.get("/api/halls/de-neve/menu").json()["is_demo"] is True
+
+    # A real scrape of the same hall and day replaces the demo menu.
+    save_menu(session, get_hall("de-neve"), DAY, parse_menu(sample_html))
+    session.commit()
+    assert client.get("/api/halls/de-neve/combos").json()["is_demo"] is False

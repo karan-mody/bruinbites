@@ -79,6 +79,8 @@ class MenuOffering(Base):
     served_on: Mapped[date] = mapped_column(Date, index=True)
     meal_period: Mapped[str] = mapped_column(String(32))
     station: Mapped[str] = mapped_column(String(128))
+    # True for sample menus from `cli load-sample`, so the site can label them as demo data.
+    is_demo: Mapped[bool] = mapped_column(default=False)
 
     hall: Mapped[DiningHall] = relationship(back_populates="offerings")
     item: Mapped[MenuItem] = relationship(back_populates="offerings")

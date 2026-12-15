@@ -24,6 +24,7 @@ export function HallPicker({ halls, selected, onSelect }: Props) {
                 <option key={hall.slug} value={hall.slug}>
                   {hall.name}
                   {hall.latest_menu_date ? "" : " (no menu yet)"}
+                  {hall.latest_menu_is_demo ? " (demo menu)" : ""}
                 </option>
               ))}
           </optgroup>

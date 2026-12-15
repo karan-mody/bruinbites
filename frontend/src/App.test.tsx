@@ -309,3 +309,22 @@ test("the tracker shows streaks, the calendar and the day's log", async () => {
     });
   });
 });
+
+test("labels sample menus as demo data", async () => {
+  mockApi({
+    "/api/halls": [{ ...hall, latest_menu_is_demo: true }, deNeve],
+    "/api/halls/bruin-plate/combos": { ...combos, is_demo: true },
+  });
+  render(<App />);
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "Demo data. This Bruin Plate menu is a sample menu",
+  );
+  expect(screen.getByRole("option", { name: "Bruin Plate (demo menu)" })).toBeInTheDocument();
+});
+
+test("real menus have no demo banner", async () => {
+  mockApi();
+  render(<App />);
+  await screen.findByRole("article", { name: "Combo 1" });
+  expect(screen.queryByText(/Demo data/)).not.toBeInTheDocument();
+});

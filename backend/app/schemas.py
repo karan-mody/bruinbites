@@ -15,6 +15,7 @@ class HallOut(BaseModel):
 
 class HallSummaryOut(HallOut):
     latest_menu_date: date | None
+    latest_menu_is_demo: bool = False  # sample data from `cli load-sample`
 
 
 class NutritionOut(BaseModel):
@@ -43,6 +44,7 @@ class MenuItemOut(NutritionOut):
 class MenuOut(BaseModel):
     hall: HallOut
     date: date
+    is_demo: bool = False
     meals: dict[str, list[MenuItemOut]]
 
 
@@ -84,6 +86,7 @@ class CombosOut(BaseModel):
     hall: HallOut
     date: date
     meal: str
+    is_demo: bool = False
     available_meals: list[str]
     combos: list[ComboOut]
 
@@ -116,6 +119,7 @@ class TargetsOut(BaseModel):
 
 class PlanOut(BaseModel):
     date: date
+    is_demo: bool = False  # any planned meal comes from sample data
     targets: TargetsOut
     meals: list[PlannedMealOut]
     missing_meals: list[str]

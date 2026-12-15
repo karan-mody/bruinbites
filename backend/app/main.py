@@ -177,6 +177,7 @@ def list_halls(session: SessionDep, school: SchoolDep):
         key=lambda h: (h.school_slug != school.slug, h.kind != "residential", order[h.slug]),
     )
     latest = queries.latest_menu_dates(session)
+    demo = queries.demo_menus(session)
     return [
         HallSummaryOut(
             slug=h.slug,
@@ -185,6 +186,7 @@ def list_halls(session: SessionDep, school: SchoolDep):
             kind=h.kind,
             school=h.school_slug,
             latest_menu_date=latest.get(h.id),
+            latest_menu_is_demo=(h.id, latest.get(h.id)) in demo,
         )
         for h in halls
     ]
@@ -230,7 +232,10 @@ def get_menu(
             )
         )
     return MenuOut(
-        hall=HallOut.model_validate(hall, from_attributes=True), date=served_on, meals=meals
+        hall=HallOut.model_validate(hall, from_attributes=True),
+        date=served_on,
+        is_demo=any(o.is_demo for o in offerings),
+        meals=meals,
     )
 
 
@@ -270,6 +275,7 @@ def get_combos(
         hall=HallOut.model_validate(hall, from_attributes=True),
         date=served_on,
         meal=chosen_meal,
+        is_demo=any(o.is_demo for o in offerings),
         available_meals=available,
         combos=[
             ComboOut(
@@ -318,8 +324,10 @@ def get_plan(
     targets = Targets(protein, calories, carbs, fat)
     plan = plan_day(queries.planner_menus(session, served_on, prefs, hall_list), targets, meal_list)
     hall_rows = {h.slug: h for h in session.scalars(select(DiningHall))}
+    demo = queries.demo_menus(session)
     return PlanOut(
         date=served_on,
+        is_demo=any((hall_rows[m.hall_slug].id, served_on) in demo for m in plan.meals),
         targets=TargetsOut(**vars(targets)),
         missing_meals=plan.missing_meals,
         totals=PlanTotalsOut(**vars(plan.totals)),

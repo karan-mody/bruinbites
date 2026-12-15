@@ -1025,3 +1025,21 @@ h2 small {
     flex-wrap: wrap;
   }
 }
+
+.demo-banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid #f3d27a;
+  border-left: 4px solid #e0a800;
+  border-radius: 10px;
+  background: #fff8e1;
+  color: #5c4400;
+}
+
+.demo-banner code {
+  white-space: nowrap;
+  font-size: 0.85em;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+}

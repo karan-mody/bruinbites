@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { api } from "../api";
+import { DemoBanner } from "../components/DemoBanner";
 import { PlanMealCard } from "../components/PlanMealCard";
 import { TargetProgress } from "../components/TargetProgress";
 import { formatDate, mealLabel } from "../format";
@@ -163,6 +164,7 @@ export function PlanView({ halls, prefs, school, signedIn = false }: Props) {
             <small> · {formatDate(plan.date)}</small>
           </h2>
 
+          {plan.is_demo && <DemoBanner what="At least one hall in this plan" />}
           <div className="plan-summary">
             <TargetProgress
               rows={[

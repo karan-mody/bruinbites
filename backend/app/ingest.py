@@ -91,11 +91,16 @@ def _get_or_create_item(session: Session, school: str, parsed: ParsedItem) -> Me
 
 
 def save_menu(
-    session: Session, config: HallConfig, served_on: date, items: list[ParsedItem]
+    session: Session,
+    config: HallConfig,
+    served_on: date,
+    items: list[ParsedItem],
+    demo: bool = False,
 ) -> int:
     """Replace one hall's menu for one day with freshly scraped items.
 
-    Re-running a scrape for the same day is safe: that day's offerings are replaced.
+    Re-running a scrape for the same day is safe: that day's offerings are replaced (so a
+    real menu also replaces demo data). `demo` marks sample menus from `cli load-sample`.
     """
     hall = get_or_create_hall(session, config)
     session.execute(
@@ -119,6 +124,7 @@ def save_menu(
                 served_on=served_on,
                 meal_period=parsed.meal_period,
                 station=parsed.station,
+                is_demo=demo,
             )
         )
     session.flush()

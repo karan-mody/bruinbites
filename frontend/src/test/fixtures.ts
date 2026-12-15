@@ -16,6 +16,7 @@ export const hall: HallSummary = {
   kind: "residential",
   school: "ucla",
   latest_menu_date: "2027-01-06",
+  latest_menu_is_demo: false,
 };
 
 export const deNeve: HallSummary = {
@@ -25,6 +26,7 @@ export const deNeve: HallSummary = {
   kind: "residential",
   school: "ucla",
   latest_menu_date: null,
+  latest_menu_is_demo: false,
 };
 
 export function dish(overrides: Partial<Dish> = {}): Dish {
@@ -91,6 +93,7 @@ export const combos: CombosResponse = {
   hall,
   date: "2027-01-06",
   meal: "dinner",
+  is_demo: false,
   available_meals: ["lunch", "dinner"],
   combos: [combo],
 };
@@ -102,6 +105,7 @@ function menuItem(d: Dish): MenuItem {
 export const menu: MenuResponse = {
   hall,
   date: "2027-01-06",
+  is_demo: false,
   meals: {
     dinner: [
       menuItem(dish({ name: "Brown Rice", station: "Harvest", protein_g: 3.8, calories: 165 })),
@@ -112,6 +116,7 @@ export const menu: MenuResponse = {
 
 export const plan: PlanResponse = {
   date: "2027-01-06",
+  is_demo: false,
   targets: { protein_g: 140, calories: 2200, carbs_g: null, fat_g: null },
   missing_meals: [],
   totals: { calories: 2150, protein_g: 138, carbs_g: 210, fat_g: 80, fiber_g: 30 },
@@ -164,4 +169,5 @@ export const scrippsHall: HallSummary = {
   kind: "residential",
   school: "scripps",
   latest_menu_date: "2027-01-06",
+  latest_menu_is_demo: false,
 };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { ComboCard } from "../components/ComboCard";
+import { DemoBanner } from "../components/DemoBanner";
 import { DishTable } from "../components/DishTable";
 import { HallPicker } from "../components/HallPicker";
 import { MealTabs } from "../components/MealTabs";
@@ -104,6 +105,7 @@ export function CombosView({ halls, prefs, canLog = false }: Props) {
 
       {combos && status !== "error" && (
         <>
+          {combos.is_demo && <DemoBanner what={`This ${combos.hall.name} menu`} />}
           <MealTabs meals={combos.available_meals} selected={combos.meal} onSelect={setMeal} />
 
           <section aria-busy={status === "loading"}>

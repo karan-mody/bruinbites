@@ -10,6 +10,8 @@ export interface Hall {
 
 export interface HallSummary extends Hall {
   latest_menu_date: string | null;
+  /** The latest menu is sample data from `cli load-sample`, not a real scraped menu. */
+  latest_menu_is_demo: boolean;
 }
 
 /** Nutrition for one serving. null when the dining hall doesn't list a value. */
@@ -61,6 +63,7 @@ export interface CombosResponse {
   hall: Hall;
   date: string;
   meal: string;
+  is_demo: boolean;
   available_meals: string[];
   combos: Combo[];
 }
@@ -79,6 +82,7 @@ export interface MenuItem extends Nutrition {
 export interface MenuResponse {
   hall: Hall;
   date: string;
+  is_demo: boolean;
   meals: Record<string, MenuItem[]>;
 }
 
@@ -103,6 +107,7 @@ export interface PlannedMeal {
 
 export interface PlanResponse {
   date: string;
+  is_demo: boolean;
   targets: { protein_g: number; calories: number; carbs_g: number | null; fat_g: number | null };
   meals: PlannedMeal[];
   missing_meals: string[];

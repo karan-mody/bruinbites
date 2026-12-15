@@ -128,3 +128,14 @@ def test_invalid_input_is_422(client, params):
 
 def test_requires_targets(client):
     assert client.get("/api/plan").status_code == 422
+
+
+def test_plan_says_when_it_uses_demo_menus(client, session):
+    assert plan(client).json()["is_demo"] is False
+    from sqlalchemy import update
+
+    from app.models import MenuOffering
+
+    session.execute(update(MenuOffering).values(is_demo=True))
+    session.commit()
+    assert plan(client).json()["is_demo"] is True

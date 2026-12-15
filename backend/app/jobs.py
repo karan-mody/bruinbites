@@ -71,11 +71,15 @@ class DailyReport:
 
 
 def save_parsed(
-    session_factory: sessionmaker[Session], slug: str, served_on: date, items: list[ParsedItem]
+    session_factory: sessionmaker[Session],
+    slug: str,
+    served_on: date,
+    items: list[ParsedItem],
+    demo: bool = False,
 ) -> int:
     with session_factory.begin() as session:
         sync_estimates(session)
-        return save_menu(session, get_hall(slug), served_on, items)
+        return save_menu(session, get_hall(slug), served_on, items, demo)
 
 
 def scrape_halls(

@@ -43,29 +43,33 @@ SAMPLE_NUTRITION = FIXTURES / "sample_nutrition.json"
 SAMPLE_CLAREMONT = ("cmc-collins", FIXTURES / "sources" / "bonappetit_day.html")
 
 
-def _save(hall_slug: str, served_on: date, items: list[ParsedItem]) -> None:
-    count = save_parsed(SessionLocal, hall_slug, served_on, items)
+def _save(hall_slug: str, served_on: date, items: list[ParsedItem], demo: bool = False) -> None:
+    count = save_parsed(SessionLocal, hall_slug, served_on, items, demo)
     vegetarian = sum(i.is_vegetarian for i in items)
     print(f"Saved {count} items ({vegetarian} vegetarian) for {hall_slug} on {served_on}.")
 
 
 def _print_results(results: list[HallResult]) -> None:
     for r in results:
-        status = f"error: {r.error}" if r.error else f"{r.items} items" if r.items else "closed"
+        status = (
+            f"error: {r.error}" if r.error else f"{r.items} items" if r.items else "no menu posted"
+        )
         print(f"  {r.served_on}  {r.slug:<20} {status}")
 
 
 def load_sample(served_on: date) -> None:
     for slug, page in SAMPLE_PAGES.items():
-        _save(slug, served_on, parse_menu(page.read_text()))
+        _save(slug, served_on, parse_menu(page.read_text()), demo=True)
     claremont_slug, claremont_page = SAMPLE_CLAREMONT
-    _save(claremont_slug, served_on, bonappetit.parse_day(claremont_page.read_text()))
+    _save(claremont_slug, served_on, bonappetit.parse_day(claremont_page.read_text()), demo=True)
     demo = json.loads(SAMPLE_NUTRITION.read_text())["items"]
     with SessionLocal.begin() as session:
         for name, values in demo.items():
             for item in session.scalars(select(MenuItem).where(MenuItem.name == name)):
                 save_nutrition(session, item, NutritionFacts(**values))
     print(f"Loaded demo nutrition for {len(demo)} dishes.")
+    print("These are sample menus, labeled 'Demo data' on the site. A real scrape of the")
+    print("same hall and day replaces them; delete bruinbites.db to remove them entirely.")
 
 
 def main(argv: list[str] | None = None) -> None:
