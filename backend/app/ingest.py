@@ -154,6 +154,10 @@ def save_nutrition(session: Session, item: MenuItem, facts: NutritionFacts) -> N
     item.ingredients = "\n".join(facts.ingredients)
     item.allergens = ",".join(facts.allergens)
     item.nutrition_fetched_at = datetime.now(UTC).replace(tzinfo=None)
+    if "Vegan" in facts.diet_tags:
+        item.is_vegan = item.is_vegetarian = True
+    elif "Vegetarian" in facts.diet_tags:
+        item.is_vegetarian = True
     if facts.protein_g is not None:
         item.protein_g = facts.protein_g
         item.protein_source = "nutrition"

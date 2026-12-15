@@ -63,6 +63,136 @@ def _ucla() -> SchoolConfig:
     )
 
 
+def _berkeley() -> SchoolConfig:
+    def hall(slug: str, name: str) -> HallConfig:
+        return HallConfig(
+            f"ucb-{slug}", name, "https://dining.berkeley.edu/menus/", params={"location": name}
+        )
+
+    return SchoolConfig(
+        slug="ucb",
+        name="University of California, Berkeley",
+        short_name="UC Berkeley",
+        source="berkeley",
+        email_domains=("berkeley.edu",),
+        color="#003262",
+        halls=(
+            hall("cafe-3", "Café 3"),
+            hall("clark-kerr", "Clark Kerr"),
+            hall("crossroads", "Crossroads"),
+            hall("foothill", "Foothill"),
+        ),
+    )
+
+
+def _davis() -> SchoolConfig:
+    def hall(slug: str, name: str, path: str) -> HallConfig:
+        return HallConfig(f"ucd-{slug}", name, f"https://housing.ucdavis.edu/dining/{path}/")
+
+    return SchoolConfig(
+        slug="ucd",
+        name="University of California, Davis",
+        short_name="UC Davis",
+        source="ucdavis",
+        email_domains=("ucdavis.edu",),
+        color="#022851",
+        halls=(
+            hall("segundo", "Segundo", "dining-commons/segundo"),
+            hall("tercero", "Tercero", "dining-commons/tercero"),
+            hall("cuarto", "Cuarto", "dining-commons/cuarto"),
+            hall("latitude", "Latitude", "latitude"),
+        ),
+    )
+
+
+def _ucsd() -> SchoolConfig:
+    def hall(
+        slug: str, name: str, loc_id: str, loc_det_id: str, kind: HallKind = "residential"
+    ) -> HallConfig:
+        return HallConfig(
+            f"ucsd-{slug}",
+            name,
+            "https://hdh-web.ucsd.edu/dining/apps/diningservices/Restaurants/Venue_V3"
+            f"?locId={loc_id}&subLocNum=00&locDetID={loc_det_id}&dayNum=0",
+            kind,
+            params={"loc_id": loc_id, "loc_det_id": loc_det_id},
+        )
+
+    return SchoolConfig(
+        slug="ucsd",
+        name="University of California, San Diego",
+        short_name="UC San Diego",
+        source="ucsd",
+        email_domains=("ucsd.edu",),
+        color="#182b49",
+        halls=(
+            hall("64-degrees", "64 Degrees", "2", "37"),
+            hall("canyon-vista", "Canyon Vista", "10", "22"),
+            hall("club-med", "Club Med", "12", "14"),
+            hall("foodworx", "Foodworx", "14", "13"),
+            hall("oceanview", "OceanView", "8", "8"),
+            hall("pines", "Pines", "3", "6"),
+            hall("sixth", "Restaurants at Sixth College", "4", "30"),
+            hall("ventanas", "Café Ventanas", "9", "52"),
+            hall("bistro", "The Bistro", "13", "27", "takeout"),
+        ),
+    )
+
+
+def _ucsb() -> SchoolConfig:
+    def hall(code: str, name: str, kind: HallKind = "residential") -> HallConfig:
+        return HallConfig(
+            f"ucsb-{code}",
+            name,
+            f"https://apps.dining.ucsb.edu/menu/week?dc={code}",
+            kind,
+            params={"code": code},
+        )
+
+    return SchoolConfig(
+        slug="ucsb",
+        name="University of California, Santa Barbara",
+        short_name="UCSB",
+        source="ucsb",
+        email_domains=("ucsb.edu",),
+        color="#003660",
+        halls=(
+            hall("carrillo", "Carrillo"),
+            hall("de-la-guerra", "De La Guerra"),
+            hall("portola", "Portola"),
+            hall("ortega", "Ortega", "takeout"),
+        ),
+    )
+
+
+def _uci() -> SchoolConfig:
+    def hall(key: str, name: str) -> HallConfig:
+        return HallConfig(
+            f"uci-{key.removeprefix('the-')}",
+            name,
+            f"https://uci.mydininghub.com/en/location/{key}",
+            params={"location": key},
+        )
+
+    return SchoolConfig(
+        slug="uci",
+        name="University of California, Irvine",
+        short_name="UC Irvine",
+        source="mydininghub",
+        email_domains=("uci.edu",),
+        color="#0064a4",
+        params={
+            "endpoint": "https://api.elevate-dxp.com/api/mesh/"
+            "c087f756-cc72-4649-a36f-3a41b700c519/graphql",
+            "origin": "https://uci.mydininghub.com",
+            "api_key": "ElevateAPIProd",  # the public key the dining site itself sends
+            "store": "ch_uci",
+            "store_view": "ch_uci_en",
+        },
+        halls=(hall("brandywine", "Brandywine"), hall("the-anteatery", "The Anteatery")),
+    )
+
+
 def _ucsc() -> SchoolConfig:
     portal = "https://nutrition.sa.ucsc.edu/"
 
@@ -208,7 +338,19 @@ def _build(schools: list[SchoolConfig]) -> tuple[dict[str, SchoolConfig], dict[s
     return by_slug, halls
 
 
-SCHOOLS, HALLS = _build([_ucla(), _ucsc(), _ucr(), *_bon_appetit_schools()])
+SCHOOLS, HALLS = _build(
+    [
+        _ucla(),
+        _berkeley(),
+        _davis(),
+        _uci(),
+        _ucsd(),
+        _ucsb(),
+        _ucsc(),
+        _ucr(),
+        *_bon_appetit_schools(),
+    ]
+)
 DEFAULT_SCHOOL = "ucla"
 
 

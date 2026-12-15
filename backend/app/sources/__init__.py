@@ -1,10 +1,15 @@
 """Menu source plug-ins, one per menu system."""
 
 from app.sources.base import MenuSource
+from app.sources.berkeley import BerkeleySource
 from app.sources.bonappetit import BonAppetitSource
 from app.sources.foodpro import FoodProSource
+from app.sources.mydininghub import MyDiningHubSource
 from app.sources.nutrislice import NutrisliceSource
+from app.sources.ucdavis import UCDavisSource
 from app.sources.ucla import UclaSource
+from app.sources.ucsb import UCSBSource
+from app.sources.ucsd import UCSDSource
 
 SOURCES: dict[str, MenuSource] = {
     source.name: source
@@ -13,6 +18,11 @@ SOURCES: dict[str, MenuSource] = {
         FoodProSource(),
         BonAppetitSource(),
         NutrisliceSource(),
+        BerkeleySource(),
+        UCDavisSource(),
+        UCSDSource(),
+        UCSBSource(),
+        MyDiningHubSource(),
     ]
 }
 

@@ -83,6 +83,8 @@ class NutritionFacts:
     sodium_mg: float | None = None
     ingredients: list[str] = field(default_factory=list)
     allergens: list[str] = field(default_factory=list)
+    # "Vegan" / "Vegetarian" when the nutrition page (not the menu) says so.
+    diet_tags: list[str] = field(default_factory=list)
 
     @property
     def has_macros(self) -> bool:
@@ -130,3 +132,64 @@ def http_get(url: str, params: dict[str, Any] | None = None) -> requests.Respons
     )
     response.raise_for_status()
     return response
+
+
+# Nutrition label lines as they appear in page text ("Protein (g): 12", "Total Fat 8g").
+_LABELS = [
+    ("calories", r"Calories(?!\s*from)"),
+    ("saturated_fat_g", r"Sat(?:urated|\.)?\s*Fat"),
+    ("fat_g", r"(?<!Sat\.\s)(?<!Saturated\s)(?<!Trans\s)(?<!from\s)(?:Total\s+)?Fat"),
+    ("sodium_mg", r"Sodium"),
+    ("carbs_g", r"(?:Total\s+)?Carb(?:ohydrates?|s|\.)?"),
+    ("fiber_g", r"(?:Dietary\s+)?Fiber"),
+    ("sugar_g", r"(?:Total\s+)?Sugars?"),
+    ("protein_g", r"Protein"),
+]
+_AMOUNT = r"(?:\s*\((?:g|mg)\))?\s*[:\s]\s*(<\s*)?(\d+(?:\.\d+)?)"
+
+
+def nutrition_from_text(text: str) -> NutritionFacts:
+    """Read a nutrition label written out as text. Missing values stay None."""
+    text = clean_text(text.replace("\xa0", " "))
+    facts = NutritionFacts()
+    for attr, label in _LABELS:
+        match = re.search(rf"\b{label}{_AMOUNT}", text, re.I)
+        if match:
+            value = float(match.group(2))
+            setattr(facts, attr, value / 2 if match.group(1) else value)
+    serving = re.search(r"Serving\s+Size\s*:?\s*([\d./]+\s*[A-Za-z]+(?:\s*\([^)]*\))?)", text, re.I)
+    if serving:
+        facts.serving_size = clean_text(serving.group(1))
+    return facts
+
+
+_TAG_WORDS = [
+    (r"\bvegan\b|\bvgn\b", "Vegan"),
+    (r"\bvegetarian\b|\bveggie\b|^v$", "Vegetarian"),
+    (r"\bmilk\b|\bdairy\b", "Contains Milk"),
+    (r"\beggs?\b", "Contains Eggs"),
+    (r"\bsoy(beans?)?\b", "Contains Soy"),
+    (r"\bwheat\b", "Contains Wheat"),
+    (r"\bgluten\b(?!.free)", "Contains Gluten"),
+    (r"\bpeanuts?\b", "Contains Peanuts"),
+    (r"\btree\s*nuts?\b|\bw/\s*nuts\b", "Contains Tree Nuts"),
+    (r"\bsesame\b", "Contains Sesame"),
+    (r"\bshellfish\b", "Contains Shellfish"),
+    (r"\bfish\b", "Contains Fish"),
+]
+
+
+def tags_from_labels(labels: list[str]) -> list[str]:
+    """Diet and allergen tags from icon alt texts or labels ('Vegan Option', 'Soybeans').
+
+    Labels that say a dish is free of something ('Gluten Free', 'Dairy-Free') are ignored.
+    """
+    tags: list[str] = []
+    for label in labels:
+        text = clean_text(label).lower()
+        if not text or re.search(r"free\b", text):
+            continue
+        for pattern, tag in _TAG_WORDS:
+            if re.search(pattern, text) and tag not in tags:
+                tags.append(tag)
+    return tags

@@ -1,0 +1,10 @@
+{"getLocation": {"commerceAttributes": {"children": [
+   {"id": 11, "uid": "MTE=", "name": "Grill", "position": 1},
+   {"id": 12, "uid": "MTI=", "name": "Vegan Station", "position": 2}]}},
+ "Commerce_mealPeriods": [
+   {"name": "Dinner", "id": 3, "position": 3},
+   {"name": "Breakfast", "id": 1, "position": 1},
+   {"name": "Snacks", "id": 9, "position": 9}],
+ "Commerce_attributesList": {"items": [
+   {"code": "allergens_intolerances", "options": [{"value": "39", "label": "Eggs"}, {"value": "41", "label": "Soy"}, {"value": "44", "label": "Milk"}]},
+   {"code": "menu_preferences", "options": [{"value": "78", "label": "Gluten-Free"}, {"value": "80", "label": "Vegan"}, {"value": "81", "label": "Vegetarian"}]}]}}

@@ -1,0 +1,21 @@
+{"getLocationRecipes": {
+  "locationRecipesMap": {"stationSkuMap": [
+    {"id": 11, "skus": ["SKU-EGG", "SKU-MISSING"]},
+    {"id": 12, "skus": ["SKU-TOFU"]}]},
+  "products": {"items": [
+    {"sku": "SKU-TOFU", "name": "Tofu Power Bowl", "images": [], "attributes": [
+      {"name": "serving_size", "value": "1 bowl"},
+      {"name": "calories", "value": "450"},
+      {"name": "protein", "value": "27g"},
+      {"name": "total_carbohydrates", "value": "48"},
+      {"name": "total_fat", "value": "16"},
+      {"name": "saturated_fat", "value": "2"},
+      {"name": "dietary_fiber", "value": "9"},
+      {"name": "sodium", "value": "620"},
+      {"name": "allergens_intolerances", "value": ["41"]},
+      {"name": "menu_preferences", "value": ["78", "80"]}]},
+    {"sku": "SKU-EGG", "name": "Cheese Omelet", "images": [], "attributes": [
+      {"name": "calories", "value": "320"},
+      {"name": "protein", "value": "19"},
+      {"name": "allergens_intolerances", "value": "39,44"},
+      {"name": "menu_preferences", "value": ["81"]}]}]}}}
