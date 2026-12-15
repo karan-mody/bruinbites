@@ -35,3 +35,17 @@ def test_missing_values_stay_none():
     assert facts.protein_g is None
     assert not facts.has_macros
     assert facts.ingredients == []
+
+
+def test_live_layout_keeps_serving_size_and_allergens_short():
+    # The live page puts the whole label in one element after "Serving Size", and a
+    # disclaimer after the allergen list. Both overflowed their Postgres columns.
+    html = (
+        "<div id='nutrition'><p><strong>Serving Size</strong> 10oz Calories138 "
+        "% Daily Value*Total Fat1.11g1%</p></div>"
+        "<p><strong>Allergens:</strong> Dairy, Soy * If you have food allergies, it is best "
+        "to avoid foods cooked in our deep fryers.</p>"
+    )
+    facts = parse_nutrition(html)
+    assert facts.serving_size == "10oz"
+    assert facts.allergens == ["Dairy", "Soy"]

@@ -149,7 +149,8 @@ def mark_nutrition_unavailable(item: MenuItem) -> None:
 
 def save_nutrition(session: Session, item: MenuItem, facts: NutritionFacts) -> None:
     """Store a dish's nutrition facts. Real protein data replaces any estimate."""
-    item.serving_size = facts.serving_size
+    # Trim to the column sizes: Postgres rejects longer values (SQLite doesn't check).
+    item.serving_size = facts.serving_size[:64] if facts.serving_size else None
     item.calories = facts.calories
     item.carbs_g = facts.carbs_g
     item.fat_g = facts.fat_g
@@ -158,7 +159,7 @@ def save_nutrition(session: Session, item: MenuItem, facts: NutritionFacts) -> N
     item.sugar_g = facts.sugar_g
     item.sodium_mg = facts.sodium_mg
     item.ingredients = "\n".join(facts.ingredients)
-    item.allergens = ",".join(facts.allergens)
+    item.allergens = ",".join(facts.allergens)[:256]
     item.nutrition_fetched_at = datetime.now(UTC).replace(tzinfo=None)
     if "Vegan" in facts.diet_tags:
         item.is_vegan = item.is_vegetarian = True

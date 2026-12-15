@@ -123,7 +123,10 @@ def parse_nutrition(html: str) -> NutritionFacts:
     facts = NutritionFacts()
 
     if serving := _find_strong(panel, "Serving Size"):
-        facts.serving_size = _labelled_value(serving) or None
+        # On the live site the rest of the label (Calories, % Daily Value, ...) can follow
+        # the serving size in the same element, so keep only the part before it.
+        text = re.split(r"\s*Calories", _labelled_value(serving), maxsplit=1)[0]
+        facts.serving_size = text.strip() or None
     if calories := panel.select_one(".single-calories"):
         facts.calories = to_number(calories.get_text())
 
@@ -140,7 +143,9 @@ def parse_nutrition(html: str) -> NutritionFacts:
     if ingredient_list := soup.find(id="ingredient_list"):
         facts.ingredients = [clean_text(li.get_text()) for li in ingredient_list.find_all("li")]
     if allergens := _find_strong(soup, "Allergens"):
-        facts.allergens = [a.strip() for a in _labelled_value(allergens).split(",") if a.strip()]
+        # Drop the "* If you have food allergies..." disclaimer that follows the list.
+        listed = _labelled_value(allergens).split("*", 1)[0]
+        facts.allergens = [a.strip() for a in listed.split(",") if a.strip()]
     return facts
 
 
