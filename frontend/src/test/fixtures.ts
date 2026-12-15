@@ -1,4 +1,12 @@
-import type { Combo, CombosResponse, Dish, HallSummary, MenuItem, MenuResponse } from "../types";
+import type {
+  Combo,
+  CombosResponse,
+  Dish,
+  HallSummary,
+  MenuItem,
+  MenuResponse,
+  PlanResponse,
+} from "../types";
 
 export const hall: HallSummary = {
   slug: "bruin-plate",
@@ -97,4 +105,31 @@ export const menu: MenuResponse = {
       menuItem(tempeh),
     ],
   },
+};
+
+export const plan: PlanResponse = {
+  date: "2027-01-06",
+  targets: { protein_g: 140, calories: 2200, carbs_g: null, fat_g: null },
+  missing_meals: [],
+  totals: { calories: 2150, protein_g: 138, carbs_g: 210, fat_g: 80, fiber_g: 30 },
+  meals: [
+    {
+      meal: "breakfast",
+      hall,
+      dishes: [{ ...dish({ name: "Tofu Scramble", station: "Harvest", protein_g: 17 }), servings: 2 }],
+      totals: { calories: 420, protein_g: 34, carbs_g: 18, fat_g: 24, fiber_g: 5 },
+    },
+    {
+      meal: "lunch",
+      hall: deNeve,
+      dishes: [{ ...dish({ name: "Seitan Power Bowl", station: "Kitchen", protein_g: 38 }), servings: 1 }],
+      totals: { calories: 420, protein_g: 38, carbs_g: 40, fat_g: 10, fiber_g: 6 },
+    },
+    {
+      meal: "dinner",
+      hall,
+      dishes: [{ ...tempeh, servings: 1.5 }, { ...paneer, servings: 1 }],
+      totals: { calories: 795, protein_g: 51.5, carbs_g: 41, fat_g: 47, fiber_g: 13 },
+    },
+  ],
 };

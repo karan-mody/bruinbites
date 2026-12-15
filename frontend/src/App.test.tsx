@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "./App";
-import { combos, deNeve, hall, menu } from "./test/fixtures";
+import { combos, deNeve, hall, menu, plan } from "./test/fixtures";
 
 function mockApi(overrides: Record<string, unknown> = {}) {
   const routes: Record<string, unknown> = {
@@ -8,6 +8,7 @@ function mockApi(overrides: Record<string, unknown> = {}) {
     "/api/halls/bruin-plate/dates": ["2027-01-06"],
     "/api/halls/bruin-plate/combos": combos,
     "/api/halls/bruin-plate/menu": menu,
+    "/api/plan": plan,
     ...overrides,
   };
   vi.stubGlobal(
@@ -30,7 +31,10 @@ const lastUrl = (path: string) =>
     .filter((url) => url.startsWith(path))
     .at(-1) ?? "";
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  window.location.hash = "";
+});
 afterEach(() => vi.unstubAllGlobals());
 
 test("shows the top combos with macros", async () => {
@@ -85,4 +89,36 @@ test("switching halls loads that hall's menu", async () => {
   const picker = await screen.findByLabelText("Dining hall");
   fireEvent.change(picker, { target: { value: "de-neve" } });
   expect(await screen.findByRole("alert")).toHaveTextContent("No menus saved for De Neve yet");
+});
+
+test("daily plan view shows each meal, its hall and progress toward targets", async () => {
+  mockApi();
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Daily plan" }));
+
+  const lunch = await screen.findByRole("article", { name: "Lunch" });
+  expect(within(lunch).getByText("De Neve")).toBeInTheDocument();
+  expect(within(lunch).getByText("Seitan Power Bowl")).toBeInTheDocument();
+  const breakfast = screen.getByRole("article", { name: "Breakfast" });
+  expect(within(breakfast).getByText("2×")).toBeInTheDocument();
+  expect(screen.getByRole("progressbar", { name: "Protein" })).toHaveAttribute("aria-valuenow", "99");
+  expect(window.location.hash).toBe("#plan");
+});
+
+test("submitting new targets requests a new plan and saves them", async () => {
+  mockApi();
+  window.location.hash = "#plan";
+  render(<App />);
+  await screen.findByRole("article", { name: "Lunch" });
+
+  fireEvent.change(screen.getByLabelText("Protein (g)"), { target: { value: "180" } });
+  fireEvent.click(screen.getByRole("button", { name: "Dinner" }));
+  fireEvent.click(screen.getByRole("button", { name: "Plan my day" }));
+
+  await waitFor(() => {
+    const url = lastUrl("/api/plan");
+    expect(url).toContain("protein=180");
+    expect(url).toContain("meals=breakfast%2Clunch");
+  });
+  expect(JSON.parse(localStorage.getItem("bruinbites.targets")!)).toMatchObject({ protein: 180 });
 });

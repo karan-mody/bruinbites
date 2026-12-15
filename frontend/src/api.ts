@@ -1,5 +1,6 @@
 import { type Preferences, preferenceParams } from "./preferences";
-import type { CombosResponse, HallSummary, MenuResponse } from "./types";
+import type { Targets } from "./targets";
+import type { CombosResponse, HallSummary, MenuResponse, PlanResponse } from "./types";
 
 // Empty in development (Vite proxies /api); set VITE_API_URL to the deployed API in production.
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
@@ -38,6 +39,17 @@ export const api = {
       ...preferenceParams(prefs),
       rank_by: prefs.rankBy,
       max_calories: prefs.maxCalories ? String(prefs.maxCalories) : undefined,
+    }),
+  plan: (targets: Targets, prefs: Preferences, date?: string) =>
+    get<PlanResponse>("/api/plan", {
+      date,
+      protein: String(targets.protein),
+      calories: String(targets.calories),
+      carbs: targets.carbs ? String(targets.carbs) : undefined,
+      fat: targets.fat ? String(targets.fat) : undefined,
+      meals: targets.meals.join(","),
+      halls: targets.halls.length ? targets.halls.join(",") : undefined,
+      ...preferenceParams(prefs),
     }),
   menu: (hall: string, prefs: Preferences, date?: string) =>
     get<MenuResponse>(`/api/halls/${hall}/menu`, { date, ...preferenceParams(prefs) }),

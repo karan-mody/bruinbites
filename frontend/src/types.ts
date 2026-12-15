@@ -80,3 +80,30 @@ export interface MenuResponse {
   date: string;
   meals: Record<string, MenuItem[]>;
 }
+
+export interface PlanTotals {
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+}
+
+export interface PlannedDish extends Dish {
+  servings: number;
+}
+
+export interface PlannedMeal {
+  meal: string;
+  hall: Hall;
+  dishes: PlannedDish[];
+  totals: PlanTotals;
+}
+
+export interface PlanResponse {
+  date: string;
+  targets: { protein_g: number; calories: number; carbs_g: number | null; fat_g: number | null };
+  meals: PlannedMeal[];
+  missing_meals: string[];
+  totals: PlanTotals;
+}
