@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import queries
-from app.combos import top_combos
+from app.combos import RankBy, top_combos
 from app.config import CORS_ORIGINS
 from app.db import SessionLocal, get_session, init_db
 from app.ingest import sync_halls
@@ -22,6 +22,7 @@ from app.schemas import (
     DishOut,
     HallOut,
     HallSummaryOut,
+    MacrosOut,
     MenuItemOut,
     MenuOut,
 )
@@ -124,6 +125,14 @@ def get_menu(
                 protein_g=o.item.protein_g,
                 protein_source=o.item.protein_source,
                 tags=[t for t in o.item.tags.split(",") if t],
+                allergens=[a for a in o.item.allergens.split(",") if a],
+                serving_size=o.item.serving_size,
+                calories=o.item.calories,
+                carbs_g=o.item.carbs_g,
+                fat_g=o.item.fat_g,
+                fiber_g=o.item.fiber_g,
+                sugar_g=o.item.sugar_g,
+                sodium_mg=o.item.sodium_mg,
             )
         )
     return MenuOut(
@@ -140,6 +149,8 @@ def get_combos(
     meal: str | None = None,
     size: Annotated[int, Query(ge=1, le=4)] = 3,
     limit: Annotated[int, Query(ge=1, le=10)] = 3,
+    rank_by: RankBy = RankBy.PROTEIN,
+    max_calories: Annotated[float | None, Query(gt=0)] = None,
 ):
     hall = _hall_or_404(session, slug)
     served_on = _date_or_404(session, hall, on)
@@ -155,7 +166,11 @@ def get_combos(
         )
 
     combos = top_combos(
-        queries.eligible_dishes(offerings, chosen_meal, prefs), size=size, limit=limit
+        queries.eligible_dishes(offerings, chosen_meal, prefs),
+        size=size,
+        limit=limit,
+        rank_by=rank_by,
+        max_calories=max_calories,
     )
     return CombosOut(
         hall=HallOut.model_validate(hall, from_attributes=True),
@@ -166,6 +181,9 @@ def get_combos(
             ComboOut(
                 total_protein_g=c.total_protein_g,
                 is_vegan=c.is_vegan,
+                protein_per_100_kcal=c.protein_per_100_kcal,
+                macros=MacrosOut(**vars(c.macros)),
+                calorie_split=c.macros.calorie_split(),
                 dishes=[DishOut(**vars(d)) for d in c.dishes],
             )
             for c in combos

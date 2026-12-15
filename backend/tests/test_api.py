@@ -124,3 +124,45 @@ def test_unknown_meal_is_404(client):
 def test_date_without_menu_is_404(client):
     response = client.get("/api/halls/bruin-plate/combos", params={"date": "2027-02-01"})
     assert response.status_code == 404
+
+
+def test_combos_include_macros_and_serving_sizes(client, session):
+    from sqlalchemy import select
+
+    from app.ingest import save_nutrition
+    from app.models import MenuItem
+    from app.scraper.nutrition import NutritionFacts
+
+    values = {
+        "Grilled Tempeh Skewers": (22.5, 310, 18.0, 16.4),
+        "Paneer Tikka Salad": (17.8, 330, 14.0, 22.5),
+        "Margherita Pizza": (11.6, 270, 33.0, 9.9),
+    }
+    for name, (protein, kcal, carbs, fat) in values.items():
+        item = session.scalar(select(MenuItem).where(MenuItem.name == name))
+        facts = NutritionFacts(
+            serving_size="1 serving", calories=kcal, protein_g=protein, carbs_g=carbs, fat_g=fat
+        )
+        save_nutrition(session, item, facts)
+    session.commit()
+
+    best = client.get("/api/halls/bruin-plate/combos", params={"meal": "dinner"}).json()["combos"][
+        0
+    ]
+    assert {d["name"] for d in best["dishes"]} == set(values)
+    assert best["macros"]["calories"] == 910
+    assert best["macros"]["complete"] is True
+    assert round(sum(best["calorie_split"].values())) == 100
+    assert best["dishes"][0]["serving_size"] == "1 serving"
+
+
+def test_combos_rank_by_and_max_calories_params(client):
+    response = client.get(
+        "/api/halls/bruin-plate/combos",
+        params={"meal": "dinner", "rank_by": "lean", "max_calories": 800},
+    )
+    assert response.status_code == 200
+    assert (
+        client.get("/api/halls/bruin-plate/combos", params={"rank_by": "tastiest"}).status_code
+        == 422
+    )

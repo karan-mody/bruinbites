@@ -68,7 +68,25 @@ def meals_in(offerings: list[MenuOffering]) -> list[str]:
 def eligible_dishes(offerings: list[MenuOffering], meal: str, prefs: Preferences) -> list[Dish]:
     """Dishes for one meal that match the user's preferences and have protein data."""
     return [
-        Dish(o.item.name, o.station, o.item.protein_g, o.item.is_vegan)
+        to_dish(o)
         for o in offerings
         if o.meal_period == meal and o.item.protein_g is not None and prefs.allows(o.item)
     ]
+
+
+def to_dish(offering: MenuOffering) -> Dish:
+    item = offering.item
+    return Dish(
+        name=item.name,
+        station=offering.station,
+        protein_g=item.protein_g,
+        is_vegan=item.is_vegan,
+        protein_source=item.protein_source,
+        serving_size=item.serving_size,
+        calories=item.calories,
+        carbs_g=item.carbs_g,
+        fat_g=item.fat_g,
+        fiber_g=item.fiber_g,
+        sugar_g=item.sugar_g,
+        sodium_mg=item.sodium_mg,
+    )
