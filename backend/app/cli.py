@@ -4,6 +4,7 @@ python -m app.cli scrape                   # today's Bruin Plate menu + nutritio
 python -m app.cli scrape --hall bruin-plate --date 2027-01-06
 python -m app.cli scrape --skip-nutrition  # menu only (faster)
 python -m app.cli nutrition                # fetch nutrition for dishes still missing it
+python -m app.cli daily                    # scheduled job: every hall, today + tomorrow
 python -m app.cli load-html page.html --date 2027-01-06   # import a saved page
 python -m app.cli load-sample              # demo data, no network needed
 python -m app.cli estimates                # reload protein_estimates.json
@@ -11,25 +12,23 @@ python -m app.cli estimates                # reload protein_estimates.json
 
 import argparse
 import json
-import time
 from datetime import date
 from pathlib import Path
 
-import requests
 from sqlalchemy import select
 
+from app.clock import campus_today
 from app.db import SessionLocal, init_db
-from app.ingest import (
-    apply_estimates,
-    items_missing_nutrition,
-    save_menu,
-    save_nutrition,
-    sync_estimates,
-    sync_halls,
+from app.ingest import apply_estimates, save_nutrition, sync_estimates, sync_halls
+from app.jobs import (
+    HallResult,
+    fetch_missing_nutrition,
+    run_daily,
+    save_parsed,
+    scrape_halls,
 )
 from app.models import MenuItem
-from app.scraper.fetch import fetch_nutrition, scrape_hall
-from app.scraper.halls import HALLS, get_hall
+from app.scraper.halls import HALLS
 from app.scraper.nutrition import NutritionFacts
 from app.scraper.parser import ParsedItem, parse_menu
 
@@ -37,43 +36,17 @@ FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 SAMPLE_PAGE = FIXTURES / "bruin_plate_sample.html"
 SAMPLE_NUTRITION = FIXTURES / "sample_nutrition.json"
 
-# Pause between nutrition page requests, to be polite to UCLA's server.
-REQUEST_DELAY_SECONDS = 0.5
-
 
 def _save(hall_slug: str, served_on: date, items: list[ParsedItem]) -> None:
-    hall = get_hall(hall_slug)
-    with SessionLocal.begin() as session:
-        sync_estimates(session)
-        count = save_menu(session, hall, served_on, items)
+    count = save_parsed(SessionLocal, hall_slug, served_on, items)
     vegetarian = sum(i.is_vegetarian for i in items)
-    print(f"Saved {count} items ({vegetarian} vegetarian) for {hall.name} on {served_on}.")
+    print(f"Saved {count} items ({vegetarian} vegetarian) for {hall_slug} on {served_on}.")
 
 
-def scrape_one(slug: str, served_on: date) -> None:
-    hall = get_hall(slug)
-    try:
-        items = scrape_hall(hall, served_on)
-    except requests.RequestException as exc:
-        print(f"! {hall.name}: {exc}")
-        return
-    if not items:
-        print(f"{hall.name}: no menu items found (it may be closed that day).")
-        return
-    _save(slug, served_on, items)
-
-
-def fetch_missing_nutrition() -> None:
-    with SessionLocal.begin() as session:
-        pending = items_missing_nutrition(session)
-        print(f"Fetching nutrition for {len(pending)} dishes...")
-        for i, item in enumerate(pending, start=1):
-            try:
-                save_nutrition(session, item, fetch_nutrition(item.recipe_id))
-            except requests.RequestException as exc:
-                print(f"  ! {item.name}: {exc}")
-            if i < len(pending):
-                time.sleep(REQUEST_DELAY_SECONDS)
+def _print_results(results: list[HallResult]) -> None:
+    for r in results:
+        status = f"error: {r.error}" if r.error else f"{r.items} items" if r.items else "closed"
+        print(f"  {r.served_on}  {r.slug:<20} {status}")
 
 
 def load_sample(served_on: date) -> None:
@@ -92,18 +65,22 @@ def main(argv: list[str] | None = None) -> None:
 
     scrape = sub.add_parser("scrape", help="Scrape a hall's menu from dining.ucla.edu")
     scrape.add_argument("--hall", default="bruin-plate", choices=["all", *sorted(HALLS)])
-    scrape.add_argument("--date", type=date.fromisoformat, default=date.today())
+    scrape.add_argument("--date", type=date.fromisoformat, default=campus_today())
     scrape.add_argument("--skip-nutrition", action="store_true", help="Skip nutrition pages")
 
     sub.add_parser("nutrition", help="Fetch nutrition pages for dishes missing them")
 
+    daily = sub.add_parser("daily", help="Scheduled job: every hall, today and upcoming days")
+    daily.add_argument("--days-ahead", type=int, default=1)
+    daily.add_argument("--skip-nutrition", action="store_true")
+
     load_html = sub.add_parser("load-html", help="Import a saved hall page")
     load_html.add_argument("path", type=Path)
     load_html.add_argument("--hall", default="bruin-plate", choices=sorted(HALLS))
-    load_html.add_argument("--date", type=date.fromisoformat, default=date.today())
+    load_html.add_argument("--date", type=date.fromisoformat, default=campus_today())
 
     sample = sub.add_parser("load-sample", help="Load demo menu data (no network)")
-    sample.add_argument("--date", type=date.fromisoformat, default=date.today())
+    sample.add_argument("--date", type=date.fromisoformat, default=campus_today())
 
     sub.add_parser("estimates", help="Reload protein estimates and re-match all dishes")
 
@@ -115,14 +92,25 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.command == "scrape":
         slugs = list(HALLS) if args.hall == "all" else [args.hall]
-        for i, slug in enumerate(slugs):
-            scrape_one(slug, args.date)
-            if i < len(slugs) - 1:
-                time.sleep(REQUEST_DELAY_SECONDS)
+        _print_results(scrape_halls(SessionLocal, slugs, args.date))
         if not args.skip_nutrition:
-            fetch_missing_nutrition()
+            fetched, failed = fetch_missing_nutrition(SessionLocal)
+            print(f"Nutrition: {fetched} fetched, {failed} failed.")
     elif args.command == "nutrition":
-        fetch_missing_nutrition()
+        fetched, failed = fetch_missing_nutrition(SessionLocal)
+        print(f"Nutrition: {fetched} fetched, {failed} failed.")
+    elif args.command == "daily":
+        report = run_daily(
+            SessionLocal, days_ahead=args.days_ahead, with_nutrition=not args.skip_nutrition
+        )
+        _print_results(report.halls)
+        print(
+            f"Saved {report.total_items} menu entries. Nutrition: "
+            f"{report.nutrition_fetched} fetched, {report.nutrition_failed} failed."
+        )
+        if report.all_failed:
+            # Non-zero exit makes the scheduled GitHub Action show as failed.
+            raise SystemExit("Every hall request failed; check the network or the site layout.")
     elif args.command == "load-html":
         _save(args.hall, args.date, parse_menu(args.path.read_text()))
     elif args.command == "load-sample":

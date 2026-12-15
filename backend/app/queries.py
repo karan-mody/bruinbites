@@ -5,6 +5,7 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.clock import campus_today
 from app.combos import Dish
 from app.models import DiningHall, MenuOffering
 from app.preferences import Preferences
@@ -46,7 +47,7 @@ def resolve_date(session: Session, hall: DiningHall, requested: date | None) -> 
     dates = menu_dates(session, hall)
     if not dates:
         return None
-    today = date.today()
+    today = campus_today()
     return today if today in dates else dates[0]
 
 

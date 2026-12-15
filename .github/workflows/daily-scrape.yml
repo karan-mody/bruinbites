@@ -1,0 +1,40 @@
+name: Daily menu scrape
+
+# Scrapes every UCLA dining hall for today and tomorrow, then fetches nutrition for any
+# new dishes. Writes to the production database given by the DATABASE_URL secret.
+#
+# GitHub cron runs in UTC: 13:00 UTC is 5 AM in Los Angeles in winter (6 AM in summer),
+# before the dining halls open.
+
+on:
+  schedule:
+    - cron: "0 13 * * *"
+  workflow_dispatch: # also allow running it by hand from the Actions tab
+
+concurrency:
+  group: daily-scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Check configuration
+        if: env.DATABASE_URL == ''
+        run: |
+          echo "::error::Add a DATABASE_URL repository secret pointing at the production database."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[postgres]"
+      - name: Scrape all halls
+        run: python -m app.cli daily --days-ahead 1
